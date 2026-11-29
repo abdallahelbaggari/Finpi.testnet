@@ -1038,3 +1038,11 @@ html.dk .fav-a{border:3px solid var(--card,var(--line2))}
 /* dark: hand-tuned */
 html.dk .sh-h h2{color:var(--ink)}
 html.dk .fav-a{border-color:var(--card)}
+
+/* Profile: one line per setting, value on the right */
+.list.set .li[data-act] .grow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.list.set .li[data-act] .grow b{flex:1 1 auto;min-width:0}
+.list.set .li[data-act] .grow small{flex:0 1 auto;max-width:48%;font-size:13px;font-weight:500;text-align:right}
+.list.set .li[data-act=tour] small,.list.set .li[data-act=security] small,.list.set .li[data-act=repair] small,.list.set .li[data-act=supporter] small,.list.set .li[data-act=help] small,.list.set .li[data-act=install] small{display:none}
+.list.set .li[data-act]{min-height:56px}
+[dir=rtl] .list.set .li[data-act] .grow small{text-align:left}
