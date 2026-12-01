@@ -107,8 +107,8 @@ td:last-child{text-align:right;font-weight:600}
 
 <div class="card" id="c6">
   <h2><span class="n">6</span>Lock issuer</h2>
-  <label for="lockTxt">Available after the full 10,000,000,000 FINPI is minted. Type LOCK to confirm. This cannot be undone.</label>
-  <input id="lockTxt" type="text" autocomplete="off" spellcheck="false">
+  <label for="lockTxt">Available after the full 10,000,000,000 FINPI is minted. Write the word LOCK below to confirm. This cannot be undone.</label>
+  <input id="lockTxt" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="LOCK">
   <button class="danger" id="aLock" disabled>Lock issuer</button>
 </div>
 
@@ -242,7 +242,7 @@ td:last-child{text-align:right;font-weight:600}
     send(iss, [S.Operation.payment({ destination: dist.publicKey(), asset: asset(), amount: raw })], [iss], 'Mint ' + fmt(raw) + ' FINPI');
   };
   $('aLock').onclick = function () {
-    if ($('lockTxt').value.trim() !== 'LOCK') return log('Type LOCK to confirm.', 'bad');
+    if ($('lockTxt').value.trim().toUpperCase() !== 'LOCK') return log('Write the word LOCK (letters L-O-C-K), not a number.', 'bad');
     $('lockTxt').value = '';
     send(iss, [S.Operation.setOptions({ masterWeight: 0 })], [iss], 'Lock issuer');
   };
