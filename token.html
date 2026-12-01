@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.testnet.minepi.com; base-uri 'none'; form-action 'none'">
+<title>FinPi Token · Testnet</title>
+<link rel="icon" href="/icons/favicon-32.png">
+<style>
+:root{--bg:#F4F6FB;--card:#fff;--ink:#0E1A33;--mute:#5B6680;--line:#E2E7F1;--brand:#0B33B8;--ok:#0F8A4B;--bad:#C2362B;--warn:#B26B00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--brand);color:#fff;padding:18px 16px;display:flex;align-items:center;gap:12px}
+header img{width:40px;height:40px;border-radius:50%;background:#fff}
+header b{font-size:18px;display:block}header small{opacity:.85}
+main{max-width:620px;margin:0 auto;padding:16px 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.n{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.done .n{background:var(--ok)}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input[type=text],input[type=password]{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:14px ui-monospace,Menlo,Consolas,monospace;background:#fff;color:var(--ink)}
+button{appearance:none;border:0;border-radius:10px;padding:11px 16px;font:600 14px system-ui,sans-serif;background:var(--brand);color:#fff;cursor:pointer;margin-top:10px}
+button.alt{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+button.danger{background:var(--bad)}
+button:disabled{opacity:.4;cursor:default}
+.mono{font:13px ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:#F7F8FC;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:4px}
+.secret{background:#FFF7E6;border-color:#F2D49B}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chk{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-weight:600}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+#log{font:12.5px ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><img src="/icons/logo-256.png" alt=""><div><b>FinPi Token (FINPI)</b><small>Pi Testnet</small></div></header>
+<main>
+
+<div class="card" id="c1">
+  <h2><span class="n">1</span>Issuer key</h2>
+  <div class="row">
+    <button id="gen">Create issuer key</button>
+    <button class="alt" id="useOld">Use existing issuer key</button>
+  </div>
+  <div id="oldBox" class="hide">
+    <label for="issSecIn">Issuer secret key</label>
+    <input id="issSecIn" type="password" autocomplete="off" spellcheck="false" placeholder="S…">
+    <button id="issLoad">Load</button>
+  </div>
+  <div id="issBox" class="hide">
+    <label>Issuer public address</label>
+    <div class="mono" id="issPub"></div>
+    <div id="issSecWrap">
+      <label>Issuer secret key</label>
+      <div class="mono secret" id="issSec"></div>
+      <label class="chk"><input type="checkbox" id="wrote"> Secret key written on paper and checked</label>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="c2">
+  <h2><span class="n">2</span>Distributor key</h2>
+  <label for="distSecIn">Distributor secret key</label>
+  <input id="distSecIn" type="password" autocomplete="off" spellcheck="false" placeholder="S…">
+  <button id="distLoad">Load</button>
+  <div id="distBox" class="hide">
+    <label>Distributor public address</label>
+    <div class="mono" id="distPub"></div>
+    <div id="distNote" class="warn hide" style="margin-top:6px;font-size:13px">This is not GCRY5…UV3HX.</div>
+  </div>
+</div>
+
+<div class="card" id="c3">
+  <h2><span class="n">3</span>Status</h2>
+  <table>
+    <tr><td>Issuer account</td><td id="sIss">—</td></tr>
+    <tr><td>Issuer home domain</td><td id="sDom">—</td></tr>
+    <tr><td>Issuer key</td><td id="sLock">—</td></tr>
+    <tr><td>Distributor Test-Pi</td><td id="sDistPi">—</td></tr>
+    <tr><td>Distributor FINPI trustline</td><td id="sTrust">—</td></tr>
+    <tr><td>FINPI issued</td><td id="sIssued">—</td></tr>
+  </table>
+  <button class="alt" id="refresh" disabled>Refresh</button>
+</div>
+
+<div class="card" id="c4">
+  <h2><span class="n">4</span>Set up</h2>
+  <div class="row">
+    <button id="aFund" disabled>Activate issuer (10 Test-Pi)</button>
+    <button id="aTrust" disabled>Add FINPI trustline</button>
+    <button id="aDomain" disabled>Set home domain</button>
+  </div>
+</div>
+
+<div class="card" id="c5">
+  <h2><span class="n">5</span>Mint</h2>
+  <label for="amt">Amount (FINPI)</label>
+  <input id="amt" type="text" inputmode="decimal" value="1000">
+  <div class="row"><button id="aMint" disabled>Mint to distributor</button><button class="alt" id="rest" disabled>Remaining amount</button></div>
+</div>
+
+<div class="card" id="c6">
+  <h2><span class="n">6</span>Lock issuer</h2>
+  <label for="lockTxt">Available after the full 10,000,000,000 FINPI is minted. Type LOCK to confirm. This cannot be undone.</label>
+  <input id="lockTxt" type="text" autocomplete="off" spellcheck="false">
+  <button class="danger" id="aLock" disabled>Lock issuer</button>
+</div>
+
+<div class="card">
+  <h2>Activity</h2>
+  <div id="log">—</div>
+</div>
+
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@13.3.0/dist/stellar-sdk.min.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+  'use strict';
+  var HORIZON = 'https://api.testnet.minepi.com', PASS = 'Pi Testnet', CODE = 'FINPI',
+      DOMAIN = 'finpi-testnet.pages.dev', MAX = '10000000000', EXPECT_DIST = 'GCRY5HD6TYZ4ZZHE4C2B4LXP6YYKURI7J7UAODRYC5JZQU3JCSVUV3HX';
+  var $ = function (id) { return document.getElementById(id); };
+  var S = window.StellarSdk, logEl = $('log'), first = true;
+  function log(msg, cls) {
+    if (first) { logEl.textContent = ''; first = false; }
+    var d = document.createElement('div'); if (cls) d.className = cls;
+    d.textContent = new Date().toLocaleTimeString() + '  ' + msg; logEl.prepend(d);
+  }
+  if (!S) { log('The token library could not load. Check the connection and reload.', 'bad'); document.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); return; }
+  var server = new S.Horizon.Server(HORIZON), iss = null, dist = null, st = {}, busy = false;
+  var asset = function () { return new S.Asset(CODE, iss.publicKey()); };
+
+  function keyFrom(sec) {
+    sec = String(sec || '').trim();
+    if (!S.StrKey.isValidEd25519SecretSeed(sec)) throw new Error('Not a valid secret key.');
+    return S.Keypair.fromSecret(sec);
+  }
+  function setIssuer(kp, fresh) {
+    iss = kp; $('issBox').classList.remove('hide'); $('issPub').textContent = kp.publicKey();
+    $('issSecWrap').classList.toggle('hide', !fresh); if (fresh) $('issSec').textContent = kp.secret();
+    $('wrote').checked = !fresh; $('c1').classList.add('done'); $('gen').disabled = true; $('useOld').disabled = true;
+    log('Issuer: ' + kp.publicKey()); refresh();
+  }
+  $('gen').onclick = function () { setIssuer(S.Keypair.random(), true); };
+  $('useOld').onclick = function () { $('oldBox').classList.remove('hide'); $('issSecIn').focus(); };
+  $('issLoad').onclick = function () {
+    try { var kp = keyFrom($('issSecIn').value); $('issSecIn').value = ''; $('oldBox').classList.add('hide'); setIssuer(kp, false); }
+    catch (e) { log(e.message, 'bad'); }
+  };
+  $('wrote').onchange = function () { if ($('wrote').checked) $('issSec').textContent = '••••••••••••••••••••••••'; else if (iss) $('issSec').textContent = iss.secret(); paint(); };
+  $('distLoad').onclick = function () {
+    try {
+      dist = keyFrom($('distSecIn').value); $('distSecIn').value = '';
+      $('distBox').classList.remove('hide'); $('distPub').textContent = dist.publicKey();
+      $('distNote').classList.toggle('hide', dist.publicKey() === EXPECT_DIST);
+      $('c2').classList.add('done'); log('Distributor: ' + dist.publicKey()); refresh();
+    } catch (e) { log(e.message, 'bad'); }
+  };
+
+  async function account(id) {
+    try { return await server.loadAccount(id); }
+    catch (e) { if (e && e.response && e.response.status === 404) return null; throw e; }
+  }
+  function nativeBal(a) { var b = a && a.balances.find(function (x) { return x.asset_type === 'native'; }); return b ? b.balance : '0'; }
+  function finpiLine(a) { return a && iss && a.balances.find(function (x) { return x.asset_code === CODE && x.asset_issuer === iss.publicKey(); }); }
+
+  async function refresh() {
+    if (!iss && !dist) return paint();
+    try {
+      st.ia = iss ? await account(iss.publicKey()) : null;
+      st.da = dist ? await account(dist.publicKey()) : null;
+      st.issued = '0';
+      if (iss) {
+        var r = await fetch(HORIZON + '/assets?asset_code=' + CODE + '&asset_issuer=' + iss.publicKey());
+        var j = await r.json(), rec = j && j._embedded && j._embedded.records && j._embedded.records[0];
+        if (rec) st.issued = rec.amount || (rec.balances && rec.balances.authorized) || '0';
+      }
+    } catch (e) { log('Could not read the network: ' + (e.message || e), 'bad'); }
+    paint();
+  }
+  function fmt(x) { var n = Number(x); return isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 7 }) : x; }
+  function cell(id, text, cls) { var c = $(id); c.textContent = text; c.className = cls || ''; }
+  function paint() {
+    var ia = st.ia, da = st.da, line = finpiLine(da);
+    st.locked = !!(ia && ia.signers && ia.signers.every(function (s) { return s.weight === 0; }));
+    cell('sIss', !iss ? '—' : ia ? 'Active · ' + fmt(nativeBal(ia)) + ' Test-Pi' : 'Not active', ia ? 'ok' : 'warn');
+    cell('sDom', !ia ? '—' : ia.home_domain || 'Not set', ia && ia.home_domain === DOMAIN ? 'ok' : 'warn');
+    cell('sLock', !ia ? '—' : st.locked ? 'Locked' : 'Open', st.locked ? 'ok' : '');
+    cell('sDistPi', !dist ? '—' : da ? fmt(nativeBal(da)) : 'Not active', da ? '' : 'bad');
+    cell('sTrust', !dist || !iss ? '—' : line ? 'Added · ' + fmt(line.balance) + ' FINPI' : 'Not added', line ? 'ok' : 'warn');
+    cell('sIssued', !iss ? '—' : fmt(st.issued || '0') + ' / ' + fmt(MAX), '');
+    var ready = !busy && iss && $('wrote').checked;
+    $('refresh').disabled = busy || (!iss && !dist);
+    $('aFund').disabled = !(ready && dist && da && !ia);
+    $('aTrust').disabled = !(ready && dist && da && ia && !line);
+    $('aDomain').disabled = !(ready && ia && !st.locked && ia.home_domain !== DOMAIN);
+    $('aMint').disabled = !(ready && ia && line && !st.locked);
+    $('aLock').disabled = !(ready && ia && !st.locked && line && Number(st.issued) === Number(MAX) && ia.home_domain === DOMAIN);
+    $('rest').disabled = $('aMint').disabled;
+    ['c4', 'c5', 'c6'].forEach(function (c) { $(c).classList.remove('done'); });
+    if (ia && line && ia.home_domain === DOMAIN) $('c4').classList.add('done');
+    if (Number(st.issued) > 0) $('c5').classList.add('done');
+    if (st.locked) $('c6').classList.add('done');
+  }
+
+  async function send(source, ops, signers, label) {
+    busy = true; paint(); log(label + '…');
+    try {
+      var acc = await server.loadAccount(source.publicKey()), fee = await server.fetchBaseFee();
+      var b = new S.TransactionBuilder(acc, { fee: String(fee), networkPassphrase: PASS });
+      ops.forEach(function (o) { b.addOperation(o); });
+      var tx = b.setTimeout(180).build(); signers.forEach(function (k) { tx.sign(k); });
+      var res = await server.submitTransaction(tx);
+      log(label + ' · done · ' + res.hash, 'ok');
+    } catch (e) {
+      var rc = e && e.response && e.response.data && e.response.data.extras && e.response.data.extras.result_codes;
+      log(label + ' · failed · ' + (rc ? JSON.stringify(rc) : (e.message || e)), 'bad');
+    }
+    busy = false; await refresh();
+  }
+
+  $('refresh').onclick = refresh;
+  $('rest').onclick = function () { var r = (Number(MAX) * 1e7 - Math.round(Number(st.issued || 0) * 1e7)) / 1e7; $('amt').value = String(r); };
+  $('aFund').onclick = function () {
+    send(dist, [S.Operation.createAccount({ destination: iss.publicKey(), startingBalance: '10' })], [dist], 'Activate issuer');
+  };
+  $('aTrust').onclick = function () {
+    send(dist, [S.Operation.changeTrust({ asset: asset(), limit: MAX })], [dist], 'Add FINPI trustline');
+  };
+  $('aDomain').onclick = function () {
+    send(iss, [S.Operation.setOptions({ homeDomain: DOMAIN })], [iss], 'Set home domain');
+  };
+  $('aMint').onclick = function () {
+    var raw = $('amt').value.replace(/,/g, '').trim();
+    if (!/^\d+(\.\d{1,7})?$/.test(raw) || Number(raw) <= 0) return log('Enter an amount with up to 7 decimals.', 'bad');
+    if (Number(raw) + Number(st.issued || 0) > Number(MAX)) return log('This would pass the 10,000,000,000 FINPI maximum.', 'bad');
+    send(iss, [S.Operation.payment({ destination: dist.publicKey(), asset: asset(), amount: raw })], [iss], 'Mint ' + fmt(raw) + ' FINPI');
+  };
+  $('aLock').onclick = function () {
+    if ($('lockTxt').value.trim() !== 'LOCK') return log('Type LOCK to confirm.', 'bad');
+    $('lockTxt').value = '';
+    send(iss, [S.Operation.setOptions({ masterWeight: 0 })], [iss], 'Lock issuer');
+  };
+  paint();
+})();
+</script>
+</body>
+</html>
