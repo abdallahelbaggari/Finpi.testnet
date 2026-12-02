@@ -140,7 +140,8 @@ a{color:var(--brand)}
   var PI_WALLET = 'GCRY5HD6TYZ4ZZHE4C2B4LXP6YYKURI7J7UAODRYC5JZQU3JCSVUV3HX';   // everyday Pi Wallet: never accepted as a key here
   var DEDICATED = '';                        // dedicated distributor public address, added once created
   var SDK_PATH = '@stellar/stellar-sdk@13.3.0/dist/stellar-sdk.min.js';
-  var SDK_SRI = '';                          // pinned SHA-384 once confirmed on the owner's device
+  // pinned SHA-384, read from the owner's device on 2 Dec 2026; the two letters shown as I/l in the screenshot are listed both ways
+  var SDK_SRI = ["sha384-3jPXcuOAHzHirss4l4jS2G12UiHyZK1HMdrMcCevQgOB+Wp+kGzXR/IVxpribz3H", "sha384-3jPXcuOAHzHirss4l4jS2G12UiHyZK1HMdrMcCevQgOB+Wp+kGzXR/lVxpribz3H", "sha384-3jPXcuOAHzHirss4I4jS2G12UiHyZK1HMdrMcCevQgOB+Wp+kGzXR/IVxpribz3H", "sha384-3jPXcuOAHzHirss4I4jS2G12UiHyZK1HMdrMcCevQgOB+Wp+kGzXR/lVxpribz3H"];
   var APPROVED = { shares: false, liquidity: false, team: false };
   var ALLOC = [
     { id: 'rewards', name: 'User rewards', pct: '40%', amt: '4000000000', rule: 'Distributor; annual budget at most 10% of what remains' },
@@ -241,14 +242,14 @@ a{color:var(--brand)}
       if (!A.ok || !B.ok) throw new Error('download failed');
       var ha = await sha384(await A.arrayBuffer()), hb = await sha384(await B.arrayBuffer());
       if (ha !== hb) { bar.className = 'bad'; bar.textContent = 'Token library check failed: the two sources differ. Keys are disabled. jsDelivr ' + ha + ' · unpkg ' + hb; return; }
-      if (SDK_SRI && ha !== SDK_SRI) { bar.className = 'bad'; bar.textContent = 'Token library check failed: it does not match the pinned hash. Keys are disabled.'; return; }
+      if (SDK_SRI.indexOf(ha) < 0) { bar.className = 'bad'; bar.textContent = 'Token library check failed: it does not match the pinned hash. Keys are disabled.'; return; }
       await new Promise(function (ok, no) {
-        var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/' + SDK_PATH; s.integrity = SDK_SRI || ha; s.crossOrigin = 'anonymous';
+        var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/' + SDK_PATH; s.integrity = ha; s.crossOrigin = 'anonymous';
         s.onload = ok; s.onerror = function () { no(new Error('integrity')); }; document.head.appendChild(s);
       });
       S = window.StellarSdk; if (!S) throw new Error('not loaded');
       server = new S.Horizon.Server(HORIZON);
-      bar.className = 'ok'; bar.textContent = 'Token library verified · Stellar SDK 13.3.0 · identical on jsDelivr and unpkg · ' + (SDK_SRI ? 'matches pinned hash' : ha);
+      bar.className = 'ok'; bar.textContent = 'Token library verified · Stellar SDK 13.3.0 · identical on jsDelivr and unpkg · ' + 'matches pinned hash';
       $('dGen').disabled = false; $('dUse').disabled = false; paintD(); paintV(); paintS();
     } catch (e) { bar.className = 'bad'; bar.textContent = 'Token library could not be verified (' + (e.message || e) + '). Keys are disabled. Check the connection and reload.'; }
   }
