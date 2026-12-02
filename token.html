@@ -112,6 +112,21 @@ td:last-child{text-align:right;font-weight:600}
   <button class="danger" id="aLock" disabled>Lock issuer</button>
 </div>
 
+<div class="card" id="c7">
+  <h2><span class="n">7</span>Distribute supply</h2>
+  <label>Load the distributor key in step 2. User rewards stay in the distributor wallet.</label>
+  <table id="shareTbl"></table>
+  <div id="shareBox" class="hide">
+    <label id="shareName"></label>
+    <label>Public address</label>
+    <div class="mono" id="sharePub"></div>
+    <label>Secret key</label>
+    <div class="mono secret" id="shareSec"></div>
+    <label class="chk"><input type="checkbox" id="shareWrote"> Secret key written on paper and checked</label>
+    <div class="row"><button id="shareSend" disabled>Create wallet and send</button><button class="alt" id="shareCancel">Cancel</button></div>
+  </div>
+</div>
+
 <div class="card">
   <h2>Activity</h2>
   <div id="log">—</div>
@@ -133,7 +148,8 @@ td:last-child{text-align:right;font-weight:600}
   }
   if (!S) { log('The token library could not load. Check the connection and reload.', 'bad'); document.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); return; }
   var server = new S.Horizon.Server(HORIZON), iss = null, dist = null, st = {}, busy = false;
-  var asset = function () { return new S.Asset(CODE, iss.publicKey()); };
+  var ISSUER_PUB = 'GCHPVBHZBKHOXOWHKFNTPEPIION63J7PRQLO4CKSSDUW7NPDZGVSJ2K4';
+  var asset = function () { return new S.Asset(CODE, iss ? iss.publicKey() : ISSUER_PUB); };
 
   function keyFrom(sec) {
     sec = String(sec || '').trim();
@@ -167,7 +183,7 @@ td:last-child{text-align:right;font-weight:600}
     catch (e) { if (e && e.response && e.response.status === 404) return null; throw e; }
   }
   function nativeBal(a) { var b = a && a.balances.find(function (x) { return x.asset_type === 'native'; }); return b ? b.balance : '0'; }
-  function finpiLine(a) { return a && iss && a.balances.find(function (x) { return x.asset_code === CODE && x.asset_issuer === iss.publicKey(); }); }
+  function finpiLine(a) { var ip = iss ? iss.publicKey() : ISSUER_PUB; return a && a.balances.find(function (x) { return x.asset_code === CODE && x.asset_issuer === ip; }); }
 
   async function refresh() {
     if (!iss && !dist) return paint();
@@ -216,15 +232,83 @@ td:last-child{text-align:right;font-weight:600}
       ops.forEach(function (o) { b.addOperation(o); });
       var tx = b.setTimeout(180).build(); signers.forEach(function (k) { tx.sign(k); });
       var res = await server.submitTransaction(tx);
-      log(label + ' · done · ' + res.hash, 'ok');
+      log(label + ' · done · ' + res.hash, 'ok'); busy = false; await refresh(); return true;
     } catch (e) {
       var rc = e && e.response && e.response.data && e.response.data.extras && e.response.data.extras.result_codes;
       log(label + ' · failed · ' + (rc ? JSON.stringify(rc) : (e.message || e)), 'bad');
     }
-    busy = false; await refresh();
+    busy = false; await refresh(); return false;
   }
 
-  $('refresh').onclick = refresh;
+
+  // 7. distribute supply into one wallet per share (public addresses kept on this phone for the status list)
+  var SHARES = [
+    { id: 'eco', name: 'Ecosystem development', amt: '2000000000' },
+    { id: 'mer', name: 'Merchant incentives', amt: '1500000000' },
+    { id: 'liq', name: 'Liquidity reserve', amt: '1000000000' },
+    { id: 'tre', name: 'Treasury and development', amt: '1000000000' },
+    { id: 'team', name: 'Founding team', amt: '500000000' }
+  ], SKEY = 'finpi.shares.v1', shareKP = null, shareCur = null, shareState = {};
+  function sGet() { try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; } }
+  function sSet(o) { try { localStorage.setItem(SKEY, JSON.stringify(o)); } catch (e) {} }
+  async function shareStatus() {
+    var saved = sGet();
+    for (var i = 0; i < SHARES.length; i++) {
+      var sh = SHARES[i], pub = saved[sh.id];
+      if (!pub) { shareState[sh.id] = null; continue; }
+      try { var a = await account(pub), l = finpiLine(a); shareState[sh.id] = { pub: pub, bal: l ? l.balance : null }; }
+      catch (e) { shareState[sh.id] = { pub: pub, bal: null }; }
+    }
+    paintShares();
+  }
+  function paintShares() {
+    var t = $('shareTbl'); t.innerHTML = '';
+    SHARES.forEach(function (sh) {
+      var st = shareState[sh.id], done = st && st.bal !== null && Number(st.bal) >= Number(sh.amt);
+      var tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+      a.innerHTML = '<b></b><br><small class="mono" style="display:inline-block;border:0;background:none;padding:0"></small>';
+      a.querySelector('b').textContent = sh.name + ' · ' + fmt(sh.amt);
+      a.querySelector('small').textContent = st ? st.pub : '';
+      if (done) { b.textContent = 'Done'; b.className = 'ok'; }
+      else if (st) { b.textContent = 'Check'; b.className = 'warn'; }
+      else {
+        var btn = document.createElement('button'); btn.textContent = 'Start'; btn.className = 'alt';
+        btn.disabled = busy || !dist || !!shareCur; btn.onclick = function () { startShare(sh); }; b.appendChild(btn);
+      }
+      tr.appendChild(a); tr.appendChild(b); t.appendChild(tr);
+    });
+    $('c7').classList.toggle('done', SHARES.every(function (sh) { var x = shareState[sh.id]; return x && x.bal !== null && Number(x.bal) >= Number(sh.amt); }));
+  }
+  function startShare(sh) {
+    var saved = sGet();
+    if (saved[sh.id]) return log(sh.name + ': this phone already created ' + saved[sh.id] + '. Load that wallet key to finish it, or check it on the explorer.', 'warn');
+    shareCur = sh; shareKP = S.Keypair.random();
+    $('shareBox').classList.remove('hide'); $('shareName').textContent = sh.name + ' · ' + fmt(sh.amt) + ' FINPI';
+    $('sharePub').textContent = shareKP.publicKey(); $('shareSec').textContent = shareKP.secret();
+    $('shareWrote').checked = false; $('shareSend').disabled = true; paintShares();
+  }
+  $('shareWrote').onchange = function () {
+    $('shareSend').disabled = !$('shareWrote').checked;
+    $('shareSec').textContent = $('shareWrote').checked ? '••••••••••••••••••••••••' : shareKP.secret();
+  };
+  $('shareCancel').onclick = function () { shareCur = null; shareKP = null; $('shareBox').classList.add('hide'); paintShares(); };
+  $('shareSend').onclick = async function () {
+    var sh = shareCur, kp = shareKP; if (!sh || !kp || !dist) return;
+    var line = finpiLine(st.da);
+    if (!line || Number(line.balance) < Number(sh.amt)) return log('The distributor does not hold enough FINPI for this share.', 'bad');
+    $('shareBox').classList.add('hide'); shareCur = null; shareKP = null;
+    var ok = await send(dist, [
+      S.Operation.createAccount({ destination: kp.publicKey(), startingBalance: '3' }),
+      S.Operation.changeTrust({ asset: asset(), limit: MAX, source: kp.publicKey() }),
+      S.Operation.payment({ destination: kp.publicKey(), asset: asset(), amount: sh.amt })
+    ], [dist, kp], sh.name + ': send ' + fmt(sh.amt) + ' FINPI');
+    if (ok) { var saved = sGet(); saved[sh.id] = kp.publicKey(); sSet(saved); } else log('Nothing was sent. Start again; the key shown before is not used.', 'warn');
+    await shareStatus();
+  };
+  var _paint = paint; paint = function () { _paint(); paintShares(); };
+  var _refresh = refresh; refresh = async function () { await _refresh(); await shareStatus(); };
+
+  $('refresh').onclick = function () { refresh(); };
   $('rest').onclick = function () { var r = (Number(MAX) * 1e7 - Math.round(Number(st.issued || 0) * 1e7)) / 1e7; $('amt').value = String(r); };
   $('aFund').onclick = function () {
     send(dist, [S.Operation.createAccount({ destination: iss.publicKey(), startingBalance: '10' })], [dist], 'Activate issuer');
