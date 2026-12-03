@@ -167,7 +167,10 @@ a{color:var(--brand)}
     { label: 'Issuer lock (master weight 0)', hash: '50f3e3939ee06f480ccca650d814a78b9fc6be1ee2f9a10d9c25f893cc731b55' },
     { label: 'Technical transfer test: 100 FINPI to GCLSD…FJ5TW', hash: 'bcdea01393fb4cffa4261d62ea6d17fbda8c6a9b1a02ed5ebc5d4aeda8d7869b' },
     { label: 'Dedicated distributor activated with 20 Test-Pi', hash: '7e3d2b8f38cfc279c89edf07428de0b0ac5fcd15e4a74903f09ecb85b0c0c3dd' },
-    { label: 'Dedicated distributor FINPI trustline', hash: '5d82a960e105ae0272981855004867c01aef89b59827b1487424a6948a8d82ed' }
+    { label: 'Dedicated distributor FINPI trustline', hash: '5d82a960e105ae0272981855004867c01aef89b59827b1487424a6948a8d82ed' },
+    { label: 'Vesting test 1: lock 1 FINPI for GADDQ…D5DGH (10 minutes)', hash: 'cc849d42f6138ed85cc92d289bccb8f252d0c12d04ffc574a342fc31cd90cc30' },
+    { label: 'Vesting test 1: distributor claim refused (op_cannot_claim)', hash: '6b9e3897aa74b190405c8430b8a61b4a51ec99d876ee8d96dcfdb03f2d2fc1af' },
+    { label: 'Vesting test 1: claimant claim after unlock', hash: '6e7499550fb49127d3352e56095bb6447bf908df4d52f059ea52ec79acc06508' }
   ];
 
   var $ = function (id) { return document.getElementById(id); };
@@ -435,7 +438,7 @@ a{color:var(--brand)}
       if (!r.cancelled) vRes.early = await vActs.proveRefused(r);
     },
     late: async function () {
-      var r = await send(vc, [S.Operation.claimClaimableBalance({ balanceId: vId })], [vc], 'Vesting test: claim after unlock');
+      var r = await send(vc, [S.Operation.changeTrust({ asset: new S.Asset(CODE, ISSUER), limit: '10' }), S.Operation.claimClaimableBalance({ balanceId: vId })], [vc], 'Vesting test: claim after unlock');
       if (!r.cancelled) vRes.late = { pass: r.ok, hash: r.hash, note: r.ok ? '' : JSON.stringify(r.codes || '') };
     }
   };
