@@ -100,7 +100,12 @@ a{color:var(--brand)}
 <div class="card" id="cV">
   <h2><span class="n">2</span>Vesting test</h2>
   <p class="note">1 FINPI locked for 10 minutes for a test claimant. Confirms that the Pi blockchain enforces the unlock date and the claimant restriction before the team allocation is locked.</p>
-  <button id="vGen" disabled>Create test claimant key</button>
+  <div class="row"><button id="vGen" disabled>Create test claimant key</button><button class="alt" id="vUse" disabled>Load test claimant key</button></div>
+  <div id="vOld" class="hide">
+    <label for="vSecIn">Test claimant secret key</label>
+    <input id="vSecIn" type="password" autocomplete="off" spellcheck="false" placeholder="S…">
+    <button id="vLoad">Load</button>
+  </div>
   <div id="vBox" class="hide">
     <label>Test claimant address</label>
     <div class="mono" id="vPub"></div>
@@ -306,15 +311,22 @@ a{color:var(--brand)}
       var go = await preview(tx, signers, opt.expect, opt.notes);
       if (!go) { log(label + ' · cancelled'); busy = false; repaint(); return { ok: false, cancelled: true }; }
       signers.forEach(function (k) { tx.sign(k); });
-      log(label + '…');
+      var hx = tx.hash().toString('hex');
+      log(label + '… · ' + hx);
       var res = await server.submitTransaction(tx);
       log(label + ' · done · ' + res.hash, 'ok'); sessRecords.push({ label: label, hash: res.hash });
       result = { ok: true, hash: res.hash };
     } catch (e) {
       var ex = e && e.response && e.response.data && e.response.data.extras;
-      var rc = ex && ex.result_codes;
-      log(label + ' · failed · ' + (rc ? JSON.stringify(rc) : (e.message || e)), opt.expectFail ? 'ok' : 'bad');
-      result = { ok: false, codes: rc, hash: ex && ex.hash };
+      var rc = ex && ex.result_codes, onLedger = null;
+      if (hx) {
+        await new Promise(function (ok) { setTimeout(ok, 6000); });
+        try { var lr = await fetch(HORIZON + '/transactions/' + hx); if (lr.status === 404) onLedger = 'absent'; else if (lr.ok) { var lj = await lr.json(); onLedger = lj.successful ? 'success' : 'failed'; } } catch (e2) {}
+      }
+      if (onLedger === 'success') { log(label + ' · done · ' + hx, 'ok'); sessRecords.push({ label: label, hash: hx }); busy = false; await loadDash(); return { ok: true, hash: hx }; }
+      var why = rc ? JSON.stringify(rc) : (e.message || e);
+      log(label + ' · failed · ' + why + ' · ledger: ' + (onLedger === 'failed' ? 'recorded as failed' : onLedger === 'absent' ? 'not recorded' : 'unknown') + (hx ? ' · ' + hx : ''), 'bad');
+      result = { ok: false, codes: rc, hash: hx, onLedger: onLedger };
     }
     busy = false; await loadDash(); return result;
   }
@@ -377,6 +389,16 @@ a{color:var(--brand)}
     { id: 'late', name: 'Claimant claims after the unlock time (must succeed)' }
   ];
   $('vGen').onclick = function () { vc = S.Keypair.random(); $('vBox').classList.remove('hide'); $('vPub').textContent = vc.publicKey(); $('vSec').textContent = vc.secret(); $('vWrote').checked = false; $('vGen').disabled = true; paintV(); };
+  $('vUse').onclick = function () { $('vOld').classList.remove('hide'); };
+  $('vLoad').onclick = async function () {
+    try { vc = keyFrom($('vSecIn').value); } catch (e) { $('vSecIn').value = ''; return log(e.message, 'bad'); }
+    $('vSecIn').value = ''; $('vOld').classList.add('hide'); $('vBox').classList.remove('hide'); $('vSecWrap').classList.add('hide');
+    $('vPub').textContent = vc.publicKey(); $('vWrote').checked = true; $('vGen').disabled = true; $('vUse').disabled = true;
+    var a = await acct(vc.publicKey()); if (a) vRes.act = { pass: true, note: 'Existing test claimant' };
+    var x = await findCB();
+    if (x) { vId = x.id; var pr = (x.claimants[0].predicate || {}), t = pr.not && pr.not.abs_before; vUnlock = t ? Date.parse(t) || 0 : 0; vRes.cb = { pass: true, note: 'Existing locked balance ' + x.id + (vUnlock ? ' · unlocks ' + new Date(vUnlock).toLocaleString() : '') }; }
+    log('Test claimant: ' + vc.publicKey()); paintV();
+  };
   $('vWrote').onchange = function () { $('vSec').textContent = $('vWrote').checked ? '••••••••••••••••••••••••' : vc.secret(); paintV(); };
   async function findCB() {
     try { var r = await server.claimableBalances().claimant(vc.publicKey()).call(); return (r.records || []).find(function (b) { return b.asset === CODE + ':' + ISSUER; }) || null; }
@@ -398,13 +420,19 @@ a{color:var(--brand)}
         vRes.cb = { pass: !!x, hash: r.hash, note: (x ? 'Balance ID ' + x.id + ' · claimant ' + short(vc.publicKey()) + ' · sponsor ' + short(x.sponsor) : 'Balance not found') + ' · Test-Pi used incl. fee: ' + fmt(held) + ' · sponsoring ' + sp0 + ' → ' + (after ? after.num_sponsoring || 0 : '?') };
       }
     },
+    proveRefused: async function (r) {
+      var codeOk = !!(r.codes && JSON.stringify(r.codes).indexOf('op_cannot_claim') >= 0);
+      var ledgerOk = r.onLedger === 'failed';
+      var still = await findCB(), stillOk = !!(still && still.id === vId);
+      return { pass: !r.ok && (codeOk || ledgerOk) && stillOk, hash: r.hash, note: (r.codes ? JSON.stringify(r.codes) + ' · ' : '') + 'ledger: ' + (r.onLedger || 'unknown') + ' · locked balance ' + (stillOk ? 'still in place' : 'missing') + (!r.ok && !(codeOk || ledgerOk) ? ' · INCONCLUSIVE: no proof of rejection' : '') };
+    },
     distClaim: async function () {
       var r = await send(ded, [S.Operation.claimClaimableBalance({ balanceId: vId })], [ded], 'Vesting test: distributor claim (expected to fail)', { expect: 'This claim is expected to be rejected by the Pi blockchain.', expectFail: true });
-      if (!r.cancelled) vRes.distClaim = { pass: !r.ok, hash: r.hash, note: r.codes ? JSON.stringify(r.codes) : '' };
+      if (!r.cancelled) vRes.distClaim = await vActs.proveRefused(r);
     },
     early: async function () {
       var r = await send(vc, [S.Operation.claimClaimableBalance({ balanceId: vId })], [vc], 'Vesting test: early claim (expected to fail)', { expect: 'Before the unlock time, this claim is expected to be rejected by the Pi blockchain.', expectFail: true });
-      if (!r.cancelled) vRes.early = { pass: !r.ok, hash: r.hash, note: r.codes ? JSON.stringify(r.codes) : '' };
+      if (!r.cancelled) vRes.early = await vActs.proveRefused(r);
     },
     late: async function () {
       var r = await send(vc, [S.Operation.claimClaimableBalance({ balanceId: vId })], [vc], 'Vesting test: claim after unlock');
@@ -422,13 +450,13 @@ a{color:var(--brand)}
   }
   function paintV() {
     var dl = line(dash.ac[dedPub()]);
-    $('vGen').disabled = !S || !ded || !!vc || !dl || Number(dl.balance) < 1;
+    $('vGen').disabled = !S || !ded || !!vc || !dl || Number(dl.balance) < 1; $('vUse').disabled = !S || !ded || !!vc;
     var t = $('vTbl'); t.innerHTML = '';
     VT.forEach(function (s) {
       var r = vRes[s.id], sub = el('span');
       if (r) { if (r.hash) sub.appendChild(link(EXPLORER_TX + r.hash, r.hash)); if (r.note) sub.appendChild(document.createTextNode((r.hash ? ' · ' : '') + r.note)); }
       if (s.id === 'late' && vUnlock && !vRes.late) sub.appendChild(document.createTextNode('Unlocks at ' + new Date(vUnlock).toLocaleTimeString()));
-      if (r) row(t, s.name, sub, r.pass ? 'Pass' : 'Fail', r.pass ? 'ok' : 'bad');
+      if (r) row(t, s.name, sub, r.pass ? 'Pass' : (r.note && r.note.indexOf('INCONCLUSIVE') >= 0 ? 'Inconclusive' : 'Fail'), r.pass ? 'ok' : 'bad');
       else { var b = el('button', 'Review', 'alt'); b.disabled = !vReady(s.id); b.onclick = function () { vActs[s.id]().then(paintV); }; row(t, s.name, sub.childNodes.length ? sub : null, b); }
     });
     $('cV').classList.toggle('done', VT.every(function (s) { return vRes[s.id] && vRes[s.id].pass; }));
