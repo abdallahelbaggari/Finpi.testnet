@@ -88,6 +88,11 @@ a{color:var(--brand)}
       <tr><td>FINPI trustline</td><td id="dLine">—</td></tr>
     </table>
     <p class="note" id="dHint"></p>
+    <div id="fBox" class="hide">
+      <label for="fSecIn">Activation wallet secret key (a Testnet-only wallet, such as the FinPi Testnet App Wallet)</label>
+      <input id="fSecIn" type="password" autocomplete="off" spellcheck="false" placeholder="S…">
+      <button id="fAct" disabled>Review activation (20 Test-Pi)</button>
+    </div>
     <div class="row"><button class="alt" id="dCheck">Check</button><button id="dTrust" disabled>Add FINPI trustline</button></div>
   </div>
 </div>
@@ -340,13 +345,24 @@ a{color:var(--brand)}
     var a = dash.ac[ded.publicKey()], l = line(a);
     $('dAcc').textContent = a ? 'Active · ' + fmt(native(a)) + ' Test-Pi' : 'Not active'; $('dAcc').className = a ? 'ok' : 'warn';
     $('dLine').textContent = l ? 'Added · ' + fmt(l.balance) + ' FINPI' : 'Not added'; $('dLine').className = l ? 'ok' : 'warn';
-    $('dHint').textContent = !a ? 'Activate it: in Pi Wallet (Pi Testnet) tap Pay and send 20 Test-Pi to the address above, then tap Check.'
+    $('fBox').classList.toggle('hide', !!a); $('fAct').disabled = busy || !S || !!a || !$('dWrote').checked;
+    $('dHint').textContent = !a ? 'Activate it with 20 Test-Pi from a Testnet-only wallet below. The key is used once for this transaction and is not kept.'
       : !l ? 'Add the FINPI trustline below.'
       : Number(l.balance) === 0 ? 'Move the supply: in Pi Wallet open Tokens → FINPI → Send, send the full FINPI balance to the address above, then tap Check.'
       : 'Ready. Send this public address to be recorded.';
     $('dTrust').disabled = busy || !S || !a || !!l || !$('dWrote').checked;
     $('cD').classList.toggle('done', !!(l && Number(l.balance) > 0));
   }
+  $('fAct').onclick = async function () {
+    var fk; try { fk = keyFrom($('fSecIn').value); } catch (e) { $('fSecIn').value = ''; return log(e.message, 'bad'); }
+    $('fSecIn').value = '';
+    if (fk.publicKey() === ded.publicKey()) return log('Use a different wallet to activate the dedicated distributor.', 'bad');
+    var fa; try { fa = await acct(fk.publicKey()); } catch (e) { fa = null; }
+    if (!fa) { fk = null; return log('The activation wallet does not exist on Pi Testnet.', 'bad'); }
+    if (Number(native(fa)) < 22) { fk = null; return log('The activation wallet needs at least 22 Test-Pi.', 'bad'); }
+    await send(fk, [S.Operation.createAccount({ destination: ded.publicKey(), startingBalance: '20' })], [fk], 'Dedicated distributor: activate with 20 Test-Pi', { expect: 'Activation wallet: ' + fk.publicKey() + '. Its key is cleared after this transaction.' });
+    fk = null;
+  };
   $('dTrust').onclick = function () { send(ded, [S.Operation.changeTrust({ asset: new S.Asset(CODE, ISSUER), limit: MAX })], [ded], 'Dedicated distributor: add FINPI trustline'); };
 
   /* ---------- 2. vesting test ---------- */
