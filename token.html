@@ -174,7 +174,7 @@ a{color:var(--brand)}
     { id: 'tre', name: 'Treasury and development', pct: '10%', amt: '1000000000', rule: 'FinPi operations, infrastructure, security, legal and compliance' },
     { id: 'team', name: 'Founding team', pct: '5%', amt: '500000000', rule: '1-year cliff, 4 years in total, time-locked on the blockchain' }
   ];
-  var HOLDERS = { eco: '', mer: '', liq: '', tre: '', team: '' };   // public addresses, added once created
+  var HOLDERS = { eco: 'GBS4S7ZQOV2WNP7MJ2W64HF4WNRUDXQBXDRLDHGSI7H3HCG6XYYYBMR3', mer: 'GC74LS44AZC7JXE4C3Z7YLXJARFPOQKSEHFAEQTR45EKES6ZZVEAJIMG', liq: '', tre: 'GAF4YHTVMILYDU7TMSMVG2CGWHBHJ7WNBRCAYGXHAGFLDLKVTDHYG63M', team: 'GAYDKZWCOYI4B7MLP6MJ2QFIL4COXEJF3Y7SC3JQLNWP24A7UOZ5TZQT' };   // public addresses, added once created
   var RECORDS = [
     { label: 'Issue 10,000,000,000 FINPI to the distributor', hash: 'a5410024707e4309627b4875b455261d2fd674ae7f1bfb7ef5c0118b6f38d3df' },
     { label: 'Issuer lock (master weight 0)', hash: '50f3e3939ee06f480ccca650d814a78b9fc6be1ee2f9a10d9c25f893cc731b55' },
@@ -187,7 +187,12 @@ a{color:var(--brand)}
     { label: 'Vesting test 2: lock 1 FINPI for GADDQ…D5DGH (10 minutes)', hash: 'ddea2bce104df2ad9b228459102b014b4b24ee193ac01b0fec17356b64f42e2c' },
     { label: 'Vesting test 2: distributor claim refused (op_cannot_claim)', hash: 'b9ab93d4b155cdbae0bae99d6f223cfe649b5a3491495ce449ae2eed33355574' },
     { label: 'Vesting test 2: early claim refused (op_cannot_claim)', hash: '25e5b899c5f09f70864b029e68f82bafb4d8677029059ba856cdf005153c9938' },
-    { label: 'Vesting test 2: claimant claim after unlock', hash: 'c2bbbd3aaa7220cee7c8b5e6a157984f4bcbd7cb977fa931adb3a1acaad589e9' }
+    { label: 'Vesting test 2: claimant claim after unlock', hash: 'c2bbbd3aaa7220cee7c8b5e6a157984f4bcbd7cb977fa931adb3a1acaad589e9' },
+    { label: 'Ecosystem development: wallet and 2,000,000,000 FINPI', hash: '4cbbd80e0e2e58fdc985643cb43f19ce34b824258bd52d7532f3ac3b12547c3e' },
+    { label: 'Merchant incentives: wallet and 1,500,000,000 FINPI', hash: '6bfee9307471db98a8792bda68655b7c7bb9066f6360d61c19419af39a6798d1' },
+    { label: 'Treasury and development: wallet and 1,000,000,000 FINPI', hash: '7b50ea6a574442ec86e2dd1d7291317f8307ef1d2f863c5d82b1715e665884fc' },
+    { label: 'Founding team wallet', hash: '2d23b78692938f09c17cd8cec0aff7295a570cd4ac48e36e390453ca28fe267a' },
+    { label: 'Founding team: 13 time-locked balances, 500,000,000 FINPI', hash: '03222c79d33068a01cd623977b3b952e18d9e58e84814d017f02bb9ae84b3b8d' }
   ];
 
   var $ = function (id) { return document.getElementById(id); };
@@ -542,7 +547,8 @@ a{color:var(--brand)}
   $('sWrote').onchange = function () { if (!sKP) return; $('sSec').textContent = $('sWrote').checked ? '••••••••••••••••••••••••' : sKP.secret(); $('sGo').disabled = !$('sWrote').checked; };
   $('sCancel').onclick = function () { sCur = null; sKP = null; $('sBox').classList.add('hide'); paintS(); };
   $('sGo').onclick = async function () {
-    var id = sCur, kp = sKP; if (!id || !kp || !$('sWrote').checked) return;
+    var id = sCur, kp = sKP; if (!id || !kp || !$('sWrote').checked || busy || $('sGo').disabled) return;
+    $('sGo').disabled = true;
     await loadDash();
     var da = dash.ac[dedPub()], dl = line(da), a = shareOf(id);
     if (id !== 'team' && (!dl || Number(dl.balance) < Number(a.amt))) return log('The distributor does not hold enough FINPI for this share.', 'bad');
