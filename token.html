@@ -119,9 +119,22 @@ a{color:var(--brand)}
 </div>
 
 <div class="card" id="cS">
-  <h2><span class="n">3</span>Share wallets</h2>
-  <p class="note">Awaiting separate approval. No wallet is created and nothing is sent from this step until it is enabled.</p>
+  <h2><span class="n">3</span>Share wallets and team vesting</h2>
+  <p class="note">One share at a time, in order. Each new wallet key is shown once: write it on paper before it can be used. User rewards and the liquidity reserve stay in the dedicated distributor.</p>
   <table id="sTbl"></table>
+  <div id="sBox" class="hide">
+    <label id="sName"></label>
+    <label>Public address</label>
+    <div class="mono" id="sPub"></div>
+    <div id="sSecWrap">
+      <label>Secret key</label>
+      <div class="mono secret" id="sSec"></div>
+      <label class="chk"><input type="checkbox" id="sWrote"> Secret key written on paper and checked</label>
+    </div>
+    <div class="row"><button id="sGo" disabled>Review</button><button class="alt" id="sCancel">Cancel</button></div>
+  </div>
+  <label>Founding team vesting schedule (dates fixed when the locks are reviewed)</label>
+  <table id="tTbl"></table>
 </div>
 
 <div class="card">
@@ -152,7 +165,7 @@ a{color:var(--brand)}
   var SDK_PATH = '@stellar/stellar-sdk@13.3.0/dist/stellar-sdk.min.js';
   // pinned SHA-384, read from the owner's device on 2 Dec 2026; the two letters shown as I/l in the screenshot are listed both ways
   var SDK_SRI = ["sha384-3jPXcuOAHzHirss4l4jS2G12UiHyZK1HMdrMcCevQgOB+Wp+kGzXR/IVxpribz3H", "sha384-3jPXcuOAHzHirss4l4jS2G12UiHyZK1HMdrMcCevQgOB+Wp+kGzXR/lVxpribz3H", "sha384-3jPXcuOAHzHirss4I4jS2G12UiHyZK1HMdrMcCevQgOB+Wp+kGzXR/IVxpribz3H", "sha384-3jPXcuOAHzHirss4I4jS2G12UiHyZK1HMdrMcCevQgOB+Wp+kGzXR/lVxpribz3H"];
-  var APPROVED = { shares: false, liquidity: false, team: false };
+  var APPROVED = { shares: true, liquidity: false, team: true };   // approved by the owner on 4 Dec 2026; liquidity reserve stays in the distributor
   var ALLOC = [
     { id: 'rewards', name: 'User rewards', pct: '40%', amt: '4000000000', rule: 'Distributor; annual budget at most 10% of what remains' },
     { id: 'eco', name: 'Ecosystem development', pct: '20%', amt: '2000000000', rule: 'External growth: partners, developer grants, merchant ecosystem programmes' },
@@ -207,20 +220,23 @@ a{color:var(--brand)}
   function line(a) { return a && a.balances.find(function (b) { return b.asset_code === CODE && b.asset_issuer === ISSUER; }); }
   function native(a) { var b = a && a.balances.find(function (x) { return x.asset_type === 'native'; }); return b ? b.balance : '0'; }
 
-  var dash = { ac: {} };
+  var dash = { ac: {} }, sessHolders = {}, teamLocked = 0, teamLocks = [], baseReserve = 0.5;
   async function loadDash() {
-    var ids = [ISSUER, PI_WALLET, DEDICATED, dedPub()].concat(Object.keys(HOLDERS).map(function (k) { return HOLDERS[k]; }));
+    var ids = [ISSUER, PI_WALLET, DEDICATED, dedPub()].concat(Object.keys(HOLDERS).map(function (k) { return HOLDERS[k] || sessHolders[k]; }));
     try {
       for (var i = 0; i < ids.length; i++) if (ids[i]) dash.ac[ids[i]] = await acct(ids[i]);
       var r = await fetch(HORIZON + '/assets?asset_code=' + CODE + '&asset_issuer=' + ISSUER), j = await r.json();
       var rec = j && j._embedded && j._embedded.records && j._embedded.records[0];
+      var tw = HOLDERS.team || sessHolders.team; teamLocked = 0; teamLocks = [];
+      if (tw) { try { var cr = await fetch(HORIZON + '/claimable_balances?claimant=' + tw + '&limit=50'), cj = await cr.json(); teamLocks = ((cj._embedded && cj._embedded.records) || []).filter(function (b) { return b.asset === CODE + ':' + ISSUER; }); teamLocks.forEach(function (b) { teamLocked += Number(b.amount); }); } catch (e3) {} }
+      try { var lr = await fetch(HORIZON + '/ledgers?order=desc&limit=1'), lj = await lr.json(); var L0 = lj._embedded.records[0]; baseReserve = Number(L0.base_reserve_in_stroops) / 1e7; } catch (e4) {}
       dash.issued = rec ? String(Number(rec.amount || (rec.balances && rec.balances.authorized) || 0) + Number(rec.claimable_balances_amount || 0) + Number(rec.liquidity_pools_amount || 0)) : '0';
     } catch (e) { log('Could not read the network: ' + (e.message || e), 'bad'); }
     paintDash(); paintD(); paintV(); paintS();
   }
   function holderOf(id) {
-    if (id === 'rewards') return DEDICATED || dedPub() || PI_WALLET;
-    return HOLDERS[id] || '';
+    if (id === 'rewards' || id === 'liq') return DEDICATED || dedPub() || PI_WALLET;
+    return HOLDERS[id] || sessHolders[id] || '';
   }
   function paintDash() {
     var t = $('allocTbl'); t.innerHTML = ''; var total = 0;
@@ -229,7 +245,7 @@ a{color:var(--brand)}
       var h = holderOf(a.id), ac = h ? dash.ac[h] : null, l = line(ac), sub = el('span');
       sub.appendChild(document.createTextNode(a.pct + ' · ' + a.rule));
       if (h) { sub.appendChild(document.createElement('br')); sub.appendChild(link(HORIZON + '/accounts/' + h, h)); }
-      var right = !h ? (a.id === 'team' ? 'Locks not created' : 'Wallet not created') : (l ? fmt(l.balance) + ' held' : 'No FINPI line');
+      var right = a.id === 'liq' ? 'In distributor, not moved' : a.id === 'rewards' ? (l ? fmt(l.balance) + ' in distributor' : '—') : a.id === 'team' ? (teamLocked ? fmt(teamLocked) + ' locked' : (h ? 'Wallet created; locks pending' : 'Locks not created')) : !h ? 'Wallet not created' : (l ? fmt(l.balance) + ' held' : 'No FINPI line');
       row(t, a.name + ' · ' + fmt(a.amt), sub, right, h && l ? '' : 'warn');
     });
     row(t, 'Total', null, fmt(total), total === Number(MAX) ? 'ok' : 'bad');
@@ -246,7 +262,7 @@ a{color:var(--brand)}
   $('dashRefresh').onclick = function () { loadDash(); };
   $('copyRec').onclick = function () {
     var L = ['FINPI Testnet record · ' + new Date().toISOString(), 'Issuer: ' + ISSUER, 'Issued: ' + (dash.issued || '?') + ' of ' + MAX, ''];
-    ALLOC.forEach(function (a) { var h = holderOf(a.id), l = line(dash.ac[h]); L.push(a.name + ' (' + a.pct + ', ' + a.amt + '): ' + (h || 'not created') + (h ? ' · balance ' + (l ? l.balance : 'none') : '')); });
+    ALLOC.forEach(function (a) { var h = holderOf(a.id), l = line(dash.ac[h]); if (a.id === 'team' && teamLocks.length) L.push('Founding team locks: ' + teamLocks.length + ' · ' + teamLocked + ' FINPI · ' + teamLocks.map(function (b) { return b.id; }).join(', ')); L.push(a.name + ' (' + a.pct + ', ' + a.amt + '): ' + (h || 'not created') + (h ? ' · balance ' + (l ? l.balance : 'none') : '')); });
     L.push(''); RECORDS.concat(sessRecords).forEach(function (r) { L.push(r.label + ': ' + r.hash); });
     var txt = L.join('\n');
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { log('Record copied.', 'ok'); }, function () { log(txt); });
@@ -476,14 +492,81 @@ a{color:var(--brand)}
   }
   setInterval(function () { if (vUnlock && !vRes.late) paintV(); }, 15000);
 
-  /* ---------- 3. share wallets (disabled until approved) ---------- */
+  /* ---------- 3. share wallets and team vesting ---------- */
+  var ORDER = ['eco', 'mer', 'tre', 'team'], sCur = null, sKP = null;
+  function shareOf(id) { return ALLOC.find(function (a) { return a.id === id; }); }
+  function available(a) {
+    if (!a) return 0;
+    var n = Number(native(a)), sub = Number(a.subentry_count || 0), sp = Number(a.num_sponsoring || 0), sd = Number(a.num_sponsored || 0);
+    var nb = a.balances.find(function (x) { return x.asset_type === 'native'; }) || {};
+    return n - (2 + sub + sp - sd) * baseReserve - Number(nb.selling_liabilities || 0);
+  }
+  function shareDone(id) {
+    var h = HOLDERS[id] || sessHolders[id]; if (!h) return false;
+    if (id === 'team') return teamLocked >= 500000000 - 1e-7;
+    var l = line(dash.ac[h]); return !!(l && Number(l.balance) >= Number(shareOf(id).amt));
+  }
+  function teamSchedule(t0) {
+    var out = [], d0 = new Date(t0 || Date.now());
+    for (var m = 12; m <= 48; m += (m === 12 ? 3 : 3)) {
+      var d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + m, d0.getUTCDate(), d0.getUTCHours(), d0.getUTCMinutes(), 0));
+      out.push({ month: m, amt: m === 12 ? '125000000' : '31250000', t: Math.floor(d.getTime() / 1000) });
+    }
+    return out;
+  }
+  function nextId() { for (var i = 0; i < ORDER.length; i++) if (!shareDone(ORDER[i])) return ORDER[i]; return null; }
   function paintS() {
-    var t = $('sTbl'); t.innerHTML = '';
+    var t = $('sTbl'); t.innerHTML = ''; var nx = nextId(), da = dash.ac[dedPub()], dl = line(da);
     ALLOC.filter(function (a) { return a.id !== 'rewards'; }).forEach(function (a) {
-      var gate = a.id === 'liq' ? APPROVED.liquidity : a.id === 'team' ? APPROVED.team : APPROVED.shares;
-      var h = HOLDERS[a.id];
-      row(t, a.name + ' · ' + fmt(a.amt), h || null, h ? 'Created' : (gate ? 'Ready' : 'Awaiting approval'), h ? 'ok' : 'warn');
+      var h = HOLDERS[a.id] || sessHolders[a.id];
+      if (a.id === 'liq') { row(t, a.name + ' · ' + fmt(a.amt), 'Stays in the dedicated distributor, accounted separately; untouched', 'Not moved', ''); return; }
+      if (shareDone(a.id)) { row(t, a.name + ' · ' + fmt(a.amt), h, 'Done', 'ok'); return; }
+      var b = el('button', a.id === 'team' && h ? 'Review locks' : 'Start', 'alt');
+      b.disabled = busy || !S || !ded || !dl || a.id !== nx || !!sCur;
+      b.onclick = function () { a.id === 'team' && h ? reviewLocks() : startShare(a.id); };
+      row(t, a.name + ' · ' + fmt(a.amt), h || null, b);
     });
+    var tt = $('tTbl'); tt.innerHTML = '';
+    if (teamLocks.length) teamLocks.slice().sort(function (x, y) { return lockTime(x) - lockTime(y); }).forEach(function (bl) { row(tt, fmt(bl.amount) + ' FINPI', 'Claimable by the team wallet from ' + new Date(lockTime(bl) * 1000).toUTCString() + ' · ' + bl.id, 'Locked', 'ok'); });
+    else teamSchedule().forEach(function (x) { row(tt, 'Month ' + x.month + ' · ' + fmt(x.amt) + ' FINPI', 'about ' + new Date(x.t * 1000).toUTCString().slice(5, 16), ''); });
+    $('cS').classList.toggle('done', ORDER.every(shareDone));
+  }
+  function lockTime(bl) { var p = bl.claimants[0].predicate || {}; var x = p.not && (p.not.abs_before_epoch || Date.parse(p.not.abs_before) / 1000); return Number(x) || 0; }
+  function startShare(id) {
+    if (sessHolders[id] || HOLDERS[id]) return;
+    sCur = id; sKP = S.Keypair.random();
+    $('sBox').classList.remove('hide'); $('sSecWrap').classList.remove('hide');
+    $('sName').textContent = shareOf(id).name + (id === 'team' ? ' wallet (receives the time-locked balances)' : ' · ' + fmt(shareOf(id).amt) + ' FINPI');
+    $('sPub').textContent = sKP.publicKey(); $('sSec').textContent = sKP.secret(); $('sWrote').checked = false; $('sGo').disabled = true; paintS();
+  }
+  $('sWrote').onchange = function () { if (!sKP) return; $('sSec').textContent = $('sWrote').checked ? '••••••••••••••••••••••••' : sKP.secret(); $('sGo').disabled = !$('sWrote').checked; };
+  $('sCancel').onclick = function () { sCur = null; sKP = null; $('sBox').classList.add('hide'); paintS(); };
+  $('sGo').onclick = async function () {
+    var id = sCur, kp = sKP; if (!id || !kp || !$('sWrote').checked) return;
+    await loadDash();
+    var da = dash.ac[dedPub()], dl = line(da), a = shareOf(id);
+    if (id !== 'team' && (!dl || Number(dl.balance) < Number(a.amt))) return log('The distributor does not hold enough FINPI for this share.', 'bad');
+    if (available(da) < 3.2) return log('The distributor needs more Test-Pi: available ' + fmt(available(da)) + ', needed about 3.2.', 'bad');
+    var ops = [S.Operation.createAccount({ destination: kp.publicKey(), startingBalance: '3' }), S.Operation.changeTrust({ asset: new S.Asset(CODE, ISSUER), limit: MAX, source: kp.publicKey() })];
+    if (id !== 'team') ops.push(S.Operation.payment({ destination: kp.publicKey(), asset: new S.Asset(CODE, ISSUER), amount: a.amt }));
+    var r = await send(ded, ops, [ded, kp], a.name + (id === 'team' ? ': create team wallet' : ': create wallet and send ' + fmt(a.amt) + ' FINPI'));
+    if (r.ok) { sessHolders[id] = kp.publicKey(); log(a.name + ' wallet: ' + kp.publicKey(), 'ok'); sCur = null; sKP = null; $('sBox').classList.add('hide'); await loadDash(); }
+    else log('Nothing was created. The key shown is not used; start again for a new key.', 'warn');
+    if (!r.ok) { sCur = null; sKP = null; $('sBox').classList.add('hide'); }
+    paintS();
+  };
+  async function reviewLocks() {
+    var tw = HOLDERS.team || sessHolders.team; if (!tw) return;
+    await loadDash();
+    var da = dash.ac[dedPub()], dl = line(da), sch = teamSchedule(), need = sch.length * baseReserve + 0.3;
+    if (teamLocks.length) return log('Team locks already exist (' + teamLocks.length + '). Nothing sent.', 'warn');
+    if (!dl || Number(dl.balance) < 500000000) return log('The distributor does not hold enough FINPI for the team locks.', 'bad');
+    if (available(da) < need) return log('The distributor needs more Test-Pi for the lock reserves: available ' + fmt(available(da)) + ', needed about ' + fmt(need) + '.', 'bad');
+    var ops = sch.map(function (x) { return S.Operation.createClaimableBalance({ asset: new S.Asset(CODE, ISSUER), amount: x.amt, claimants: [new S.Claimant(tw, S.Claimant.predicateNot(S.Claimant.predicateBeforeAbsoluteTime(String(x.t))))] }); });
+    var notes = sch.map(function (x) { return 'month ' + x.month + ', claimable from ' + new Date(x.t * 1000).toUTCString(); });
+    var r = await send(ded, ops, [ded], 'Founding team: 13 time-locked balances, 500,000,000 FINPI', { notes: notes, expect: 'Only the team wallet ' + tw + ' can claim, each on or after its date. No one can claim earlier.' });
+    if (r.ok) log('Team vesting locked.', 'ok');
+    paintS();
   }
 
   paintDash(); paintS(); loadDash(); loadLib();
