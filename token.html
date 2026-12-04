@@ -307,7 +307,13 @@ a{color:var(--brand)}
     if (busy) return { ok: false }; busy = true; repaint();
     var result = { ok: false };
     try {
-      var acc = await server.loadAccount(sourceKP.publicKey()), fee = await server.fetchBaseFee();
+      // prepare with plain HTTPS reads (retried), so a brief network error cannot stop a test before it is sent
+      var aj = null, fee = '100000', stage = 'read account';
+      for (var tries = 0; tries < 3 && !aj; tries++) { try { aj = await acct(sourceKP.publicKey()); } catch (e0) { await new Promise(function (ok) { setTimeout(ok, 1500); }); } }
+      if (!aj) throw new Error('Could not read the source account before sending; nothing was sent');
+      stage = 'read fee';
+      try { var fr = await fetch(HORIZON + '/fee_stats'); if (fr.ok) { var fj = await fr.json(); if (fj && fj.last_ledger_base_fee) fee = String(fj.last_ledger_base_fee); } } catch (e1) {}
+      var acc = new S.Account(sourceKP.publicKey(), aj.sequence);
       var b = new S.TransactionBuilder(acc, { fee: String(fee), networkPassphrase: PASS });
       ops.forEach(function (o) { b.addOperation(o); });
       var tx = b.setTimeout(300).build();
