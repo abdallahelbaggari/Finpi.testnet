@@ -2,6 +2,7 @@
 //   POST {accessToken}  → registers the signed-in Pi user (checked with Pi), so others can send to their @username
 //   GET  ?u=<username>  → { ok, exists } (never returns ids)
 import { H, json, me, db, userByName, USER_RE, rateOk, DBB, setup } from './_lib/transfers.js';
+import { releaseHeld } from './_lib/rewards.js';
 // the wallet address a user saved (optional) is kept with the username, so others can pay it
 let addrCol = false;
 async function withAddr(d) { if (addrCol) return; try { await d.exec('ALTER TABLE users ADD COLUMN addr TEXT'); } catch (e) {} addrCol = true; }
@@ -14,7 +15,7 @@ export async function onRequestPost({ request, env }) {
   const d = await db(env);
   await d.prepare('DELETE FROM users WHERE username = ? COLLATE NOCASE AND uid <> ?').bind(u.username, u.uid).run();
   await d.prepare('INSERT INTO users (uid, username, ts) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET username = excluded.username, ts = excluded.ts').bind(u.uid, u.username, Date.now()).run();
-  if (typeof b.addr === 'string' && (b.addr === '' || G_RE.test(b.addr))) { await withAddr(d); await d.prepare('UPDATE users SET addr = ? WHERE uid = ?').bind(b.addr || null, u.uid).run(); }
+  if (typeof b.addr === 'string' && (b.addr === '' || G_RE.test(b.addr))) { await withAddr(d); await d.prepare('UPDATE users SET addr = ? WHERE uid = ?').bind(b.addr || null, u.uid).run(); if (b.addr && /(^|[.-])testnet[.-]/i.test(new URL(request.url).hostname)) { try { await releaseHeld(d, u.uid); } catch (e) {} } }
   return json({ ok: true, username: u.username });
 }
 export async function onRequestGet({ request, env }) {

@@ -6,6 +6,7 @@
 // Optional fixed rules: MAX_TRANSFER, DAILY_LIMIT, DAILY_COUNT, GLOBAL_DAILY_LIMIT. TRANSFERS_ENABLED = 0 pauses new transfers for everyone
 // (transfers already paid are still delivered or refunded automatically).
 import { keypairFromSeed, buildPayment, accountToBytes } from './stellar.js';
+import { onTransferPaid, onTransferRefunded } from './rewards.js';
 
 export const FEE = 0.01;                 // added to the sender's payment, covers the payout's blockchain fee
 const PI = 'https://api.minepi.com/v2';
@@ -361,6 +362,8 @@ async function finish(d, pid, status, txid, addr, net) {
   if (status === 'paid') await d.prepare("UPDATE transfers SET status = 'paid', a2u_txid = ?, to_addr = COALESCE(?, to_addr), done_ts = ?, err = NULL WHERE pid = ?").bind(txid || '', addr || null, Date.now(), pid).run();
   else await d.prepare("UPDATE transfers SET status = 'refunded', refund_txid = ?, refund_addr = COALESCE(?, refund_addr), done_ts = ? WHERE pid = ?").bind(txid || '', addr || null, Date.now(), pid).run();
   const row = await d.prepare('SELECT * FROM transfers WHERE pid = ?').bind(pid).first();
+  // FINPI rewards (Pi Testnet only): record or block the reward for this payment; never affects the transfer itself
+  if (net && net.name === 'Pi Testnet') { try { if (status === 'paid') await onTransferPaid(d, pid); else await onTransferRefunded(d, pid); } catch (e) { console.error('rewards', pid, e && e.message); } }
   return { ok: status === 'paid', refunded: status === 'refunded', row: pub(row, net) };
 }
 export function pub(r, net) {
