@@ -566,7 +566,7 @@
     }).catch(function () {});
   }
   var registered = false;
-  function register() { if (registered || !signedIn()) return; registered = true; api('/users', { accessToken: S.token, addr: get('addr', '') }).then(function (d) { if (!d || !d.ok) registered = false; }).catch(function () { registered = false; }); }
+  function register() { if (registered || !signedIn()) return; registered = true; api('/users', { accessToken: S.token, addr: get('addr', '') }).then(function (d) { if (!d || !d.ok) registered = false; else if (TEST) { rwRefer(); rwLoad(); } }).catch(function () { registered = false; }); }
   function learnAddr(a) { if (a && /^G[A-Z2-7]{55}$/.test(a) && !get('addr', '')) put('addrSug', a); }
   function saveTransfer(t, dir) {
     var pend = get('pend', {}), pd = pend[t.pid] || {};
@@ -1393,6 +1393,7 @@
         '<div class="sec"><h2>Settings</h2></div><div class="list set">' +
         row('edit', 'Name on receipts', get('name', '') ? get('name', '') : 'Not set', 'name') + row('globe', 'Currency', cname(curr()) + ' (' + curr() + ')', 'currency') + row('moon', 'Appearance', themeName(), 'theme') + (window.FPL ? row('globe', 'Language', FPL.LANGS[FPL.lang()], 'lang') : '') + (canInstall() ? row('down', 'Install FinPi', 'Add to home screen', 'install') : '') +
         row('bell', 'Notifications', !('Notification' in window) ? 'In-app alerts on' : get('push', false) ? 'Phone and in-app alerts' : 'In-app alerts on', 'push') + row('pie', 'Monthly budget', get('budget', 0) ? fpi(get('budget', 0)) + ' π' : 'Not set', 'budget') + row('card', 'Wallet address', get('addr', '') ? short(get('addr', '')) : 'Not added', 'addr-set') + hook('settings') + '</div>' +
+        (TEST ? '<div class="sec"><h2>FINPI</h2></div><div class="list set">' + row('star', 'FINPI Rewards', RW && RW.totals ? fpi(RW.totals.earned) + ' FINPI' : 'Earn, track and claim', 'rewards') + '</div>' : '') +
         '<div class="sec"><h2>Support</h2></div><div class="list set">' + row('info', 'Welcome tour', 'A quick look at FinPi', 'tour') +
         row('shield', 'Trust center', 'Payments, limits and records', 'security') + row('refresh', 'Reset', 'Pending payment or a problem? Reset fixes it', 'repair') + row('heart', sup ? 'You are a Supporter' : 'Become a Supporter', sup ? 'Thank you!' : '1 π · Supporter badge', 'supporter') +
         row('mail', 'Help & contact', 'Contact the FinPi team', 'help') + '</div>' +
@@ -1630,6 +1631,65 @@
     if (!cats.length || !(total > 0)) return '';
     var R = 15.915, off = 25, segs = cats.map(function (x) { var p = Math.min(100, x[1] / total * 100), c = '<circle r="' + R + '" cx="21" cy="21" fill="none" stroke="' + catC(x[0]) + '" stroke-width="5" stroke-dasharray="' + p.toFixed(2) + ' ' + (100 - p).toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '"></circle>'; off -= p; return c; }).join('');
     return '<svg viewBox="0 0 42 42" class="ring" aria-hidden="true"><circle r="' + R + '" cx="21" cy="21" fill="none" stroke="var(--line2)" stroke-width="5"></circle>' + segs + '</svg><div class="ring-c"><b class="num">' + fpi(total) + ' π</b><small>Spent</small></div>';
+  }
+  /* ── FINPI rewards (Pi Testnet only) ── */
+  var RW = null;
+  (function () { try { var q = new URLSearchParams(location.search).get('ref'); if (TEST && q && /^[A-Za-z0-9_.-]{2,40}$/.test(q)) put('refBy', q); } catch (e) {} })();
+  function rwRefer() {
+    var r = get('refBy', ''); if (!TEST || !r || !signedIn() || get('refDone', '')) return;
+    if (r.toLowerCase() === String(me()).toLowerCase()) { put('refBy', ''); return; }
+    api('/rewards', { a: 'refer', accessToken: S.token, referrer: r }).then(function (d) {
+      if (d && d.ok) { put('refDone', r); put('refBy', ''); toast('Referral by @' + r + ' recorded'); }
+      else if (d && d.error && !/Too many|Sign in/.test(d.error)) { put('refBy', ''); }
+    }).catch(function () {});
+  }
+  function rwLoad() {
+    if (!TEST || !signedIn()) return Promise.resolve(null);
+    return api('/rewards', { a: 'mine', accessToken: S.token }).then(function (d) {
+      if (!d || !d.ok) return null; RW = d;
+      (d.items || []).forEach(function (x) {
+        if (x.status === 'sent' && Date.now() - (x.sent_ts || 0) < 7 * 864e5) addNote('star', 'FINPI reward ready', fpi(x.amount) + ' FINPI · claim it in Pi Wallet', 'rw-' + x.id);
+      });
+      return d;
+    }).catch(function () { return null; });
+  }
+  var RWS = { pending: 'Pending', sent: 'Ready to claim', claimed: 'Claimed', held: 'Waiting for wallet address', removed: 'Under review' };
+  function rwLabel(x) { return x.held ? RWS.held : (RWS[x.status] || x.status); }
+  function rwSheet() {
+    if (!signedIn()) return toast('Sign in to see your FINPI rewards');
+    var w = sheet('FINPI Rewards', '<div class="empty">' + ic('star') + '<div>Loading…</div></div>');
+    rwLoad().then(function (d) {
+      var body = w.querySelector('.sh'); if (!body) return;
+      if (!d) { body.lastChild.outerHTML = '<div class="empty">' + ic('star') + '<div>Rewards are not available right now.</div></div>'; return; }
+      var t = d.totals || {}, R = d.rules || {};
+      var html = '<div class="list set">' +
+        '<div class="txr"><span>Earned</span><b class="num">' + fpi(t.earned) + ' FINPI</b></div>' +
+        '<div class="txr"><span>Pending</span><b class="num">' + fpi((t.pending || 0) + (t.held || 0)) + ' FINPI</b></div>' +
+        '<div class="txr"><span>Ready to claim</span><b class="num">' + fpi(t.sent) + ' FINPI</b></div>' +
+        '<div class="txr"><span>Claimed</span><b class="num">' + fpi(t.claimed) + ' FINPI</b></div></div>' +
+        '<p class="small muted" style="margin:10px 2px">' + fpi(R.perPayment) + ' FINPI per completed payment of ' + fpi(R.minPayment) + ' π or more to another FinPi user · up to ' + R.userDaily + ' a day · ' + fpi(R.referral) + ' FINPI per qualified referral · Pi Testnet</p>' +
+        (get('addr', '') ? '' : '<button type="button" class="btn ghost" data-act="addr-set">Add wallet address</button>') +
+        '<div class="day">Referral</div><div class="list"><div class="li"><span class="ico">' + ic('users') + '</span><span class="grow"><b>Your referral link</b><small class="num">' + esc(location.origin + '/?ref=' + me()) + '</small></span><button type="button" class="tbtn" data-act="rw-share" aria-label="Share">' + ic('link') + '</button></div>' +
+        (d.referredBy ? '<div class="li"><span class="ico">' + ic('check') + '</span><span class="grow"><b>Referred by @' + esc(d.referredBy) + '</b></span></div>' : d.canRefer ? '<button type="button" class="li" data-act="rw-ref"><span class="ico">' + ic('edit') + '</span><span class="grow"><b>Add who referred you</b><small>Before your first payment</small></span><span class="go">' + ic('chev') + '</span></button>' : '') + '</div>' +
+        '<div class="day">History</div>' + ((d.items || []).length ? '<div class="list">' + d.items.map(function (x, i) {
+          return '<button type="button" class="li" data-rw="' + i + '"><span class="ico' + (x.status === 'claimed' ? ' in' : '') + '">' + ic(x.kind === 'referral' ? 'users' : 'star') + '</span><span class="grow"><b>' + (x.kind === 'referral' ? 'Referral reward' : 'Payment reward') + '</b><small>' + esc(rwLabel(x)) + ' · ' + ago(x.ts) + '</small></span><span class="amt-r"><b class="pos">+' + fpi(x.amount) + ' FINPI</b></span></button>'; }).join('') + '</div>' : '<div class="empty">' + ic('star') + '<div>No rewards yet.</div></div>');
+      body.lastChild.outerHTML = '<div class="rw">' + html + '</div>';
+    });
+  }
+  function rwReceipt(i) {
+    var x = RW && RW.items && RW.items[i]; if (!x) return;
+    var ex = 'https://blockexplorer.minepi.com/testnet/tx/';
+    var rows = [['Reward', x.kind === 'referral' ? 'Referral reward' : 'Payment reward'], ['Amount', fpi(x.amount) + ' FINPI'], ['Status', rwLabel(x)], ['Reward ID', x.id], ['Earned', new Date(x.ts).toLocaleString()]];
+    if (x.source) rows.push(['Payment reference', x.source]);
+    if (x.sent_ts) rows.push(['Sent', new Date(x.sent_ts).toLocaleString()]);
+    if (x.cb) rows.push(['Claimable balance', x.cb]);
+    if (x.claimed_ts) rows.push(['Claimed', new Date(x.claimed_ts).toLocaleString()]);
+    rows.push(['Network', 'Pi Testnet']);
+    var links = (x.tx ? '<a class="btn ghost" href="' + ex + esc(x.tx) + '" target="_blank" rel="noopener">Payout transaction</a>' : '') + (x.claim_tx ? '<a class="btn ghost" href="' + ex + esc(x.claim_tx) + '" target="_blank" rel="noopener">Claim transaction</a>' : '');
+    sheet('Reward receipt', '<div class="list set">' + rows.map(function (r) { return '<div class="txr"><span>' + esc(r[0]) + '</span><b class="num" style="word-break:break-all;text-align:right">' + esc(r[1]) + '</b></div>'; }).join('') + '</div>' + (x.status === 'sent' ? '<p class="small muted" style="margin:10px 2px">Open Pi Wallet on Pi Testnet to claim this reward.</p>' : '') + links, { stack: true });
+  }
+  function rwRefSheet() {
+    var w = sheet('Who referred you?', '<input class="in" id="rw-in" autocomplete="off" placeholder="@username"><button type="button" class="btn" data-act="rw-refgo" style="margin-top:12px">Save</button>', { stack: true });
   }
   function render(tab) {
     S.tab = tab; var v = $('#view'); if (!v) return;
@@ -2063,6 +2123,8 @@
     contacts: contactsSheet, links: linksSheet, split: splitSheet, rems: remsSheet, alerts: alertsSheet, statement: statementSheet, tour: function () { onboarding(true); },
     'rem-pay': function (el) { remPay(el.dataset.id); },
     signin: function () { signIn(); },
+    rewards: function () { rwSheet(); }, 'rw-share': function () { shareText('FinPi', 'Join me on FinPi: ' + location.origin + '/?ref=' + me()); }, 'rw-ref': function () { rwRefSheet(); },
+    'rw-refgo': function () { var v = (($('#rw-in') || {}).value || '').trim().replace(/^@/, ''); if (!/^[A-Za-z0-9_.-]{2,40}$/.test(v)) return toast('Enter a username'); api('/rewards', { a: 'refer', accessToken: S.token, referrer: v }).then(function (d) { if (d && d.ok) { put('refDone', v); toast('Referral recorded'); rwSheet(); } else toast((d && d.error) || 'Could not save'); }).catch(function () { toast('Could not save'); }); },
     price: function () { go('wallet'); }, 'price-retry': function (el, e) { e.stopPropagation(); loadPrice(true); paintPrice(); },
     currency: function (el, e) { e && e.stopPropagation(); curSheet(); },
     lang: function () { if (window.FPL) FPL.sheet(); }, install: installApp, trusted: trustedSheet, report: function () { reportSheet(''); }, 'pi-domain': piDomainSheet, 'check-addr': function () { addrSheet(false); }, verify: function () { verifySheet(); },
@@ -2148,6 +2210,7 @@
     var ol = e.target.closest('[data-older]'); if (ol) { hOlder(ol); return; }
     var mo = e.target.closest('[data-mon]'); if (mo) { S.month = Math.min(0, S.month + Number(mo.dataset.mon)); render('activity'); return; }
     var fv = e.target.closest('[data-fav]'); if (fv && !fv.closest('.sh-wrap')) { payTo(fv.dataset.fav); return; }
+    var rwi = e.target.closest('[data-rw]'); if (rwi) { rwReceipt(+rwi.dataset.rw); return; }
     var rc = e.target.closest('[data-rc]'); if (rc) { var ri = rc.dataset.rc; showRcpt(ri.charAt(0) === 'x' ? S.extra[+ri.slice(1)] : rcpts()[+ri]); return; }
     var pe = e.target.closest('[data-pend]'); if (pe) { pendSheet(pe.dataset.pend); return; }
     var cq = e.target.closest('[data-catq]'); if (cq) { S.q = cq.dataset.catq; S.filter = 'out'; S.seg = 'tx'; go('activity'); return; }
