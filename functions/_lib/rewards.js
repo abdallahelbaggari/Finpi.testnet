@@ -15,7 +15,7 @@ export const RULES = {
   yearBudget: 400000000,   // FINPI, hard maximum per programme year (10% of the 4,000,000,000 user rewards share)
   yearStart: Date.UTC(2026, 11, 1)  // programme year 1 starts 1 December 2026 (UTC)
 };
-const ACTIVE = "status IN ('held', 'pending', 'sent', 'claimed')";   // counts toward limits and budgets; 'void' does not
+const ACTIVE = "status IN ('held', 'pending', 'batched', 'sent', 'claimed')";   // counts toward limits and budgets; 'void' does not
 const G_RE = /^G[A-Z2-7]{55}$/;
 const r7 = (n) => Math.round(Number(n) * 1e7) / 1e7;
 const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
@@ -144,6 +144,6 @@ export async function summary(d, uid) {
   await rewardsDb(d);
   const rows = (await d.prepare("SELECT status, kind, COALESCE(SUM(CAST(amount AS REAL)), 0) AS s, COUNT(*) AS n FROM rewards WHERE uid = ? AND status <> 'void' GROUP BY status, kind").bind(String(uid)).all()).results || [];
   const t = { earned: 0, held: 0, pending: 0, sent: 0, claimed: 0 };
-  rows.forEach((x) => { t.earned += x.s; if (t[x.status] != null) t[x.status] += x.s; });
+  rows.forEach((x) => { t.earned += x.s; const k = x.status === 'batched' ? 'pending' : x.status; if (t[k] != null) t[k] += x.s; });
   return t;
 }

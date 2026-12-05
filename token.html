@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.testnet.minepi.com https://cdn.jsdelivr.net https://unpkg.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.testnet.minepi.com https://cdn.jsdelivr.net https://unpkg.com; base-uri 'none'; form-action 'none'">
 <title>FinPi Token · Testnet</title>
 <link rel="icon" href="/icons/favicon-32.png">
 <style>
@@ -135,6 +135,18 @@ a{color:var(--brand)}
   </div>
   <label>Founding team vesting schedule (dates fixed when the locks are reviewed)</label>
   <table id="tTbl"></table>
+</div>
+
+<div class="card" id="cR">
+  <h2><span class="n">4</span>Reward payouts</h2>
+  <p class="note">Pending FINPI rewards from the FinPi testnet app, paid from the user rewards share as claimable balances. At most 3 rewards per batch. The liquidity reserve is checked on the blockchain before every batch.</p>
+  <table id="rOver"></table>
+  <div class="row"><button class="alt" id="rLoad">Refresh</button><button id="rPrep" disabled>Prepare batch</button></div>
+  <div id="rBox" class="hide">
+    <label>Batch</label>
+    <table id="rTbl"></table>
+    <div class="row"><button id="rSign" disabled>Review and sign</button><button class="alt" id="rCheck">Check on blockchain</button><button class="alt" id="rCancel">Cancel batch</button></div>
+  </div>
 </div>
 
 <div class="card">
@@ -305,7 +317,7 @@ a{color:var(--brand)}
       if (o.type === 'createAccount') t = ['Create account', 'Starting balance ' + o.startingBalance + ' Test-Pi → ' + o.destination];
       else if (o.type === 'changeTrust') t = ['Add trustline', as + ' · limit ' + fmt(o.limit)];
       else if (o.type === 'payment') t = ['Payment', fmt(o.amount) + ' ' + as + ' → ' + o.destination];
-      else if (o.type === 'createClaimableBalance') t = ['Time-locked balance', fmt(o.amount) + ' ' + as + ' · claimant ' + o.claimants.map(function (c) { return c.destination; }).join(', ') + (notes && notes[i] ? ' · ' + notes[i] : '')];
+      else if (o.type === 'createClaimableBalance') t = ['Claimable balance', fmt(o.amount) + ' ' + as + ' · claimant ' + o.claimants.map(function (c) { return c.destination; }).join(', ') + (notes && notes[i] ? ' · ' + notes[i] : '')];
       else if (o.type === 'claimClaimableBalance') t = ['Claim time-locked balance', o.balanceId];
       else t = [o.type, JSON.stringify(o)];
       out.push({ k: (i + 1) + '. ' + t[0], v: t[1] + ' · account ' + src });
@@ -345,6 +357,7 @@ a{color:var(--brand)}
       var go = await preview(tx, signers, opt.expect, opt.notes);
       if (!go) { log(label + ' · cancelled'); busy = false; repaint(); return { ok: false, cancelled: true }; }
       signers.forEach(function (k) { tx.sign(k); });
+      if (opt.beforeSubmit && !(await opt.beforeSubmit(tx))) { log(label + ' · not sent', 'bad'); busy = false; repaint(); return { ok: false, cancelled: true }; }
       var hx = tx.hash().toString('hex');
       log(label + '… · ' + hx);
       var res = await server.submitTransaction(tx);
@@ -399,7 +412,7 @@ a{color:var(--brand)}
       : Number(l.balance) === 0 ? 'Move the supply: in Pi Wallet open Tokens → FINPI → Send, send the full FINPI balance to the address above, then tap Check.'
       : 'Ready. Send this public address to be recorded.';
     $('dTrust').disabled = busy || !S || !a || !!l || !$('dWrote').checked;
-    $('cD').classList.toggle('done', !!(l && Number(l.balance) > 0));
+    $('cD').classList.toggle('done', !!(l && Number(l.balance) > 0)); if ($('rPrep')) $('rPrep').disabled = busy || !S;
   }
   $('fAct').onclick = async function () {
     var fk; try { fk = keyFrom($('fSecIn').value); } catch (e) { $('fSecIn').value = ''; return log(e.message, 'bad'); }
@@ -575,7 +588,80 @@ a{color:var(--brand)}
     paintS();
   }
 
-  paintDash(); paintS(); loadDash(); loadLib();
+  /* ---------- 4. reward payouts (owner signs; the server only records and verifies) ---------- */
+  var rBatch = null, rState = null;
+  function b64(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+  async function api(body) { var r = await fetch('/payout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.json(); }
+  async function ownerCall(body) {
+    if (!ded) throw new Error('Load the dedicated distributor key first');
+    var c = await api({ a: 'challenge' }); if (!c.ok) throw new Error(c.error || 'No challenge');
+    var sig = ded.sign(new TextEncoder().encode(c.nonce));
+    return api(Object.assign({ nonce: c.nonce, sig: b64(new Uint8Array(sig)) }, body));
+  }
+  async function rOverview() {
+    try {
+      var o = await api({ a: 'overview' }); var t = $('rOver'); t.innerHTML = '';
+      if (!o.ok) { row(t, 'Rewards', o.error || 'Not available', ''); return; }
+      var by = {}; (o.counts || []).forEach(function (c) { by[c.status] = c; });
+      ['pending', 'held', 'batched', 'sent', 'claimed', 'void'].forEach(function (k) { var c = by[k]; row(t, k[0].toUpperCase() + k.slice(1), null, c ? c.n + ' · ' + fmt(c.s) + ' FINPI' : '0'); });
+      var open = (o.batches || []).find(function (b) { return b.status === 'prepared' || b.status === 'submitted'; });
+      (o.batches || []).slice(0, 5).forEach(function (b) { row(t, 'Batch ' + b.id + ' · ' + b.status, (b.tx_hash ? b.tx_hash : '') + (b.measured_reserve ? ' · reserve held per balance ' + b.measured_reserve + ' Test-Pi' : '') + (b.err ? ' · ' + b.err : ''), fmt(b.total) + ' FINPI'); });
+      $('rPrep').disabled = busy || !ded || !S;
+      if (open && !rBatch) log('An unfinished batch exists (' + open.id + '). Tap Prepare batch to resume it.', 'warn');
+    } catch (e) { log('Rewards: ' + (e.message || e), 'bad'); }
+  }
+  function rPaint() {
+    var t = $('rTbl'); t.innerHTML = ''; if (!rBatch) { $('rBox').classList.add('hide'); return; }
+    $('rBox').classList.remove('hide');
+    rBatch.items.forEach(function (x) { row(t, '@' + (x.username || '?') + ' · ' + x.kind, x.addr + ' · ' + x.id, fmt(x.amount) + ' FINPI'); });
+    var n = rBatch.items.length, da = dash.ac[dedPub()], dl = line(da), bal = dl ? Number(dl.balance) : 0;
+    var estPi = n * baseReserve + 0.01 * n;
+    row(t, 'Rewards in batch', null, String(n));
+    row(t, 'Total', null, fmt(rBatch.total) + ' FINPI');
+    row(t, 'Distributor FINPI now (on chain)', null, fmt(bal));
+    row(t, 'Liquidity reserve kept', null, fmt(1000000000), 'ok');
+    row(t, 'User rewards remaining after batch', null, fmt(bal - 1000000000 - (rBatch.status === 'prepared' ? rBatch.total : 0)), bal - rBatch.total >= 1000000000 ? 'ok' : 'bad');
+    row(t, 'Estimated Test-Pi', 'reserve ' + baseReserve + ' per balance (current ledger) + fee 0.01 per operation; measured after confirmation', fmt(estPi) + ' (spendable ' + fmt(available(da)) + ')', available(da) >= estPi ? '' : 'bad');
+    row(t, 'Status', rBatch.tx_hash || null, rBatch.status, rBatch.status === 'confirmed' ? 'ok' : '');
+    $('rSign').disabled = busy || rBatch.status !== 'prepared' || bal - rBatch.total < 1000000000 || available(da) < estPi;
+    $('rCancel').disabled = busy || rBatch.status !== 'prepared';
+  }
+  $('rLoad').onclick = function () { loadDash().then(rOverview); };
+  $('rPrep').onclick = async function () {
+    if (busy) return; busy = true; $('rPrep').disabled = true;
+    try { await loadDash(); var r = await ownerCall({ a: 'prepare', max: 3 });
+      if (!r.ok) log('Prepare: ' + (r.error || 'failed'), 'bad'); else if (r.empty) log('No pending rewards to pay.'); else { rBatch = r.batch; log((r.resumed ? 'Resumed batch ' : 'Prepared batch ') + rBatch.id + ' · ' + rBatch.items.length + ' rewards', 'ok'); }
+    } catch (e) { log(e.message || String(e), 'bad'); }
+    busy = false; rPaint(); rOverview();
+  };
+  $('rCancel').onclick = async function () { if (!rBatch || busy) return; try { var r = await ownerCall({ a: 'cancel', batch: rBatch.id }); log(r.ok ? 'Batch cancelled; rewards back to pending.' : r.error, r.ok ? 'ok' : 'bad'); if (r.ok) rBatch = null; } catch (e) { log(e.message, 'bad'); } rPaint(); rOverview(); };
+  async function rVerify() {
+    if (!rBatch) return;
+    var v = await api({ a: 'verify', batch: rBatch.id });
+    if (v.batch) rBatch = v.batch;
+    if (v.confirmed) log('Batch confirmed on Pi Testnet · ' + rBatch.tx_hash + (v.measured_reserve ? ' · reserve held per balance ' + v.measured_reserve + ' Test-Pi' : ''), 'ok');
+    else if (v.failed) log('Batch not paid: ' + v.error + '. Rewards are back to pending.', 'warn');
+    else if (v.waiting) log('Batch: ' + v.waiting);
+    else if (!v.ok) log('Batch check: ' + v.error, 'bad');
+    await loadDash(); rPaint(); rOverview();
+  }
+  $('rCheck').onclick = function () { rVerify(); };
+  $('rSign').onclick = async function () {
+    if (!rBatch || rBatch.status !== 'prepared' || busy) return;
+    $('rSign').disabled = true;
+    var A = new S.Asset(CODE, ISSUER), ops = rBatch.items.map(function (x) { return S.Operation.createClaimableBalance({ asset: A, amount: String(x.amount), claimants: [new S.Claimant(x.addr, S.Claimant.predicateUnconditional())] }); });
+    var notes = rBatch.items.map(function (x) { return 'reward ' + x.id + ' to @' + (x.username || '?'); });
+    var r = await send(ded, ops, [ded], 'Reward payout ' + rBatch.id, { notes: notes, expect: rBatch.items.length + ' rewards, ' + fmt(rBatch.total) + ' FINPI, from the user rewards share. The liquidity reserve stays untouched.',
+      beforeSubmit: async function (tx) {
+        var hash = tx.hash().toString('hex'), mt = Number(tx.timeBounds && tx.timeBounds.maxTime);
+        try { var g = await ownerCall({ a: 'register', batch: rBatch.id, hash: hash, maxTime: mt }); if (!g.ok) { log('Not sent: ' + g.error, 'bad'); return false; } rBatch.status = 'submitted'; rBatch.tx_hash = hash; return true; }
+        catch (e) { log('Not sent: ' + (e.message || e), 'bad'); return false; }
+      } });
+    await rVerify();
+  };
+  setInterval(function () { if (rBatch && rBatch.status === 'submitted' && !busy) rVerify(); }, 20000);
+
+  paintDash(); paintS(); loadDash().then(rOverview); loadLib();
 })();
 </script>
 </body>
