@@ -603,7 +603,9 @@ a{color:var(--brand)}
       var o = await api({ a: 'overview' }); var t = $('rOver'); t.innerHTML = '';
       if (!o.ok) { row(t, 'Rewards', o.error || 'Not available', ''); return; }
       var by = {}; (o.counts || []).forEach(function (c) { by[c.status] = c; });
-      ['pending', 'held', 'batched', 'sent', 'claimed', 'void'].forEach(function (k) { var c = by[k]; row(t, k[0].toUpperCase() + k.slice(1), null, c ? c.n + ' · ' + fmt(c.s) + ' FINPI' : '0'); });
+      ['pending', 'held', 'batched', 'sent', 'claimed', 'removed', 'void'].forEach(function (k) { var c = by[k]; row(t, k[0].toUpperCase() + k.slice(1), null, c ? c.n + ' · ' + fmt(c.s) + ' FINPI' : '0'); });
+      (o.next || []).forEach(function (x) { row(t, 'Next: @' + (x.username || '?') + ' · ' + x.kind, x.addr + ' · payment ' + (x.payment || '') + ' · ' + (x.paid ? x.paid + ' Test-Pi, ' : '') + (x.payment_status || ''), fmt(x.amount) + ' FINPI'); });
+      if (o.chain) { row(t, 'Distributor FINPI (on chain)', null, fmt(o.chain.finpi)); row(t, 'Liquidity reserve protected', null, fmt(o.liquidity_reserve), o.chain.finpi >= o.liquidity_reserve ? 'ok' : 'bad'); row(t, 'Distributor Test-Pi spendable', 'ledger base reserve ' + o.chain.base, fmt(o.chain.spendable)); }
       var open = (o.batches || []).find(function (b) { return b.status === 'prepared' || b.status === 'submitted'; });
       (o.batches || []).slice(0, 5).forEach(function (b) { row(t, 'Batch ' + b.id + ' · ' + b.status, (b.tx_hash ? b.tx_hash : '') + (b.measured_reserve ? ' · reserve held per balance ' + b.measured_reserve + ' Test-Pi' : '') + (b.err ? ' · ' + b.err : ''), fmt(b.total) + ' FINPI'); });
       $('rPrep').disabled = busy || !ded || !S;

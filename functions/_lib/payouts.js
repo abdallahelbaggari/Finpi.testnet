@@ -21,6 +21,7 @@ export async function payoutDb(d) {
   await rewardsDb(d);
   if (ready.has(d)) return d;
   for (const c of ['max_time INTEGER', 'native_before TEXT', 'sponsoring_before INTEGER', 'fee TEXT', 'err TEXT', 'measured_reserve TEXT']) { try { await d.exec('ALTER TABLE reward_batches ADD COLUMN ' + c); } catch (e) {} }
+  for (const c of ['claim_tx TEXT', 'claimant TEXT', 'check_note TEXT']) { try { await d.exec('ALTER TABLE rewards ADD COLUMN ' + c); } catch (e) {} }
   await d.exec('CREATE TABLE IF NOT EXISTS reward_nonces (nonce TEXT PRIMARY KEY, ts INTEGER)');
   ready.add(d); return d;
 }
@@ -68,6 +69,7 @@ export async function prepare(d, max, now) {
     if (pick.length >= n) break;
     if (!validAddr(r.addr) || r.addr === CFG.distributor || r.addr === ISSUER) { await d.prepare("UPDATE rewards SET status = 'void', reason = 'invalid wallet address' WHERE id = ? AND status = 'pending'").bind(r.id).run(); continue; }
     if (!(Number(r.amount) > 0)) continue;
+    if (pick.some((x) => x.addr === r.addr)) continue;   // one reward per recipient in a batch
     pick.push(r);
   }
   if (!pick.length) return { ok: true, empty: true, state: st };
@@ -148,16 +150,42 @@ export async function cancel(d, batchId) {
   await d.prepare("UPDATE rewards SET status = 'pending', batch_id = NULL WHERE batch_id = ? AND status = 'batched'").bind(String(batchId)).run();
   return { ok: true };
 }
-/* Sent rewards whose claimable balance no longer exists were claimed by the user. */
+/* A sent reward becomes 'claimed' only with proof: a successful claim operation on the blockchain that consumed this exact
+   claimable balance and was made by the intended recipient. The claim transaction hash and claimant are kept as evidence.
+   A balance that is gone without such a claim is marked 'removed' for review (rewards are unconditional, so they never expire;
+   this covers any unexpected removal). A balance that still exists stays 'sent'. */
+export async function checkClaim(d, r, now) {
+  const cb = await hz('/claimable_balances/' + r.cb_id);
+  if (cb) return 'sent';
+  const ops = await hz('/claimable_balances/' + r.cb_id + '/operations?order=desc&limit=20&include_failed=false');
+  const list = (ops && ops._embedded && ops._embedded.records) || [];
+  const claim = list.find((o) => o.type === 'claim_claimable_balance' && o.balance_id === r.cb_id && o.transaction_successful !== false);
+  if (claim) {
+    const who = claim.claimant || claim.source_account;
+    if (who === r.addr) {
+      await d.prepare("UPDATE rewards SET status = 'claimed', claimed_ts = ?, claim_tx = ?, claimant = ?, check_note = '' WHERE id = ? AND status = 'sent'").bind(now, claim.transaction_hash, who, r.id).run();
+      return 'claimed';
+    }
+    await d.prepare("UPDATE rewards SET status = 'removed', claim_tx = ?, claimant = ?, check_note = ? WHERE id = ? AND status = 'sent'").bind(claim.transaction_hash, who, 'claimed by an account other than the recipient', r.id).run();
+    return 'removed';
+  }
+  if (!ops) return 'sent';   // history not available right now: decide later, never guess
+  await d.prepare("UPDATE rewards SET status = 'removed', check_note = ? WHERE id = ? AND status = 'sent'").bind('balance removed without a matching claim', r.id).run();
+  return 'removed';
+}
 export async function syncClaims(d, now) {
   await payoutDb(d); now = now || Date.now(); let n = 0;
-  const rows = (await d.prepare("SELECT id, cb_id FROM rewards WHERE status = 'sent' AND cb_id IS NOT NULL LIMIT 50").all()).results || [];
-  for (const r of rows) { const cb = await hz('/claimable_balances/' + r.cb_id); if (!cb) { await d.prepare("UPDATE rewards SET status = 'claimed', claimed_ts = ? WHERE id = ? AND status = 'sent'").bind(now, r.id).run(); n++; } }
+  const rows = (await d.prepare("SELECT id, cb_id, addr FROM rewards WHERE status = 'sent' AND cb_id IS NOT NULL LIMIT 50").all()).results || [];
+  for (const r of rows) { try { if ((await checkClaim(d, r, now)) === 'claimed') n++; } catch (e) { /* network or history unavailable: stays 'sent', checked again later */ } }
   return n;
 }
 export async function overview(d) {
   await payoutDb(d);
   const c = (await d.prepare("SELECT status, COUNT(*) AS n, COALESCE(SUM(CAST(amount AS REAL)), 0) AS s FROM rewards GROUP BY status").all()).results || [];
   const b = (await d.prepare('SELECT id, status, total, tx_hash, fee, measured_reserve, err, ts FROM reward_batches ORDER BY ts DESC LIMIT 10').all()).results || [];
-  return { counts: c, batches: b };
+  let nx = []; try { nx = (await d.prepare("SELECT r.id, r.kind, r.username, r.addr, r.amount, r.source_pid, t.amount AS paid, t.status AS pstatus FROM rewards r LEFT JOIN transfers t ON t.pid = r.source_pid WHERE r.status = 'pending' ORDER BY r.ts LIMIT 10").all()).results || [] } catch (e) {}
+  const seen = new Set(), next = [];
+  for (const x of nx) { if (next.length >= MAX_BATCH || seen.has(x.addr)) continue; seen.add(x.addr); next.push({ id: x.id, kind: x.kind, username: x.username, addr: x.addr ? x.addr.slice(0, 5) + '…' + x.addr.slice(-5) : '', amount: x.amount, payment: x.source_pid, paid: x.paid, payment_status: x.pstatus }); }
+  let chain = null; try { chain = await distributorState(); } catch (e) {}
+  return { counts: c, batches: b, next, chain, liquidity_reserve: LIQUIDITY_RESERVE };
 }

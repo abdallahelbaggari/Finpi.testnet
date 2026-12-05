@@ -13,13 +13,15 @@ const other = await webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, ['si
 const sign = async (nonce, key) => Buffer.from(await webcrypto.subtle.sign({ name: 'Ed25519' }, (key || kp).privateKey, new TextEncoder().encode(nonce))).toString('base64');
 const addr = (c) => accountFromBytes(new Uint8Array(32).fill(c));
 // simulated Pi Testnet
-const CH = { finpi: 3999999895 + 1000000000, native: 100, sponsoring: 0, txs: {}, cbs: {} };
+const CH = { finpi: 3999999895 + 1000000000, native: 100, sponsoring: 0, txs: {}, cbs: {}, claims: {}, noHistory: {} };
 globalThis.fetch = async (url) => { const u = new URL(url), p = u.pathname, J = (o, s) => new Response(JSON.stringify(o), { status: s || 200 });
   if (p === '/accounts/' + P.CFG.distributor) return J({ subentry_count: 1, num_sponsoring: CH.sponsoring, balances: [{ asset_type: 'native', balance: String(CH.native) }, { asset_code: 'FINPI', asset_issuer: P.ISSUER, balance: String(CH.finpi) }] });
   if (p === '/ledgers') return J({ _embedded: { records: [{ base_reserve_in_stroops: 5000000 }] } });
   let m = p.match(/^\/transactions\/([a-f0-9]{64})(\/(operations|effects))?$/);
   if (m) { const t = CH.txs[m[1]]; if (!t) return J({}, 404); if (!m[2]) return J({ successful: t.ok, source_account: t.src, fee_charged: String(t.fee) });
     if (m[3] === 'operations') return J({ _embedded: { records: t.ops } }); return J({ _embedded: { records: t.ok ? t.ops.map((o, i) => ({ type: 'claimable_balance_created', balance_id: t.h.slice(0, 8) + i })) : [] } }); }
+  m = p.match(/^\/claimable_balances\/([^/]+)\/operations$/); if (m) { if (CH.noHistory[m[1]]) return J({}, 503); const c = CH.claims[m[1]];
+    const recs = [{ type: 'create_claimable_balance', transaction_successful: true }]; if (c) recs.unshift({ type: 'claim_claimable_balance', balance_id: m[1], claimant: c.who, source_account: c.who, transaction_hash: c.hash, transaction_successful: true }); return J({ _embedded: { records: recs } }); }
   m = p.match(/^\/claimable_balances\/(.+)$/); if (m) return CH.cbs[m[1]] ? J({ id: m[1] }) : J({}, 404);
   return J({}, 404); };
 // the blockchain applying a signed batch transaction (all operations or none)
@@ -59,7 +61,17 @@ const NOW = () => Math.floor(Date.now() / 1000);
   ok('Test-Pi reserve measured from the blockchain', v.measured_reserve === '0.5', 'measured ' + v.measured_reserve + ' per balance (simulated chain uses 0.5)');
   const v2 = await P.verify(d, p.batch.id); ok('verifying again changes nothing', (await st(d, ids[0])) === 'sent' && v2.ok);
   ok('register again after confirmation refused', !(await P.register(d, p.batch.id, H(), NOW() + 300)).ok);
-  delete CH.cbs[h.slice(0, 8) + '0']; await P.syncClaims(d); ok('user claimed in Pi Wallet: reward marked claimed', (await st(d, ids[0])) === 'claimed' && (await st(d, ids[1])) === 'sent'); }
+  const cb0 = h.slice(0, 8) + '0', cb1 = h.slice(0, 8) + '1', cb2 = h.slice(0, 8) + '2';
+  delete CH.cbs[cb0]; CH.claims[cb0] = { who: addr(11), hash: 'c'.repeat(64) };
+  await P.syncClaims(d); const c0 = await d.prepare('SELECT status, claim_tx, claimant FROM rewards WHERE id = ?').bind(ids[0]).first();
+  ok('claimed by the recipient (on-chain claim operation): claimed, with claim hash and claimant', c0.status === 'claimed' && c0.claim_tx === 'c'.repeat(64) && c0.claimant === addr(11));
+  ok('balance still on the blockchain: stays sent', (await st(d, ids[1])) === 'sent');
+  delete CH.cbs[cb1]; CH.claims[cb1] = { who: addr(77), hash: 'd'.repeat(64) }; await P.syncClaims(d);
+  ok('consumed by a different account: removed for review, not claimed', (await st(d, ids[1])) === 'removed');
+  CH.noHistory[cb2] = 1; delete CH.cbs[cb2]; await P.syncClaims(d);
+  ok('balance gone but history unavailable: stays sent (no guessing)', (await st(d, ids[2])) === 'sent');
+  delete CH.noHistory[cb2]; await P.syncClaims(d);
+  ok('balance gone without any claim (e.g. expired/removed): removed for review, not claimed', (await st(d, ids[2])) === 'removed'); }
 // 4 · failures and interruptions
 { const d = await setup(); const ids = [await reward(d, addr(21)), await reward(d, addr(22))];
   const p = await P.prepare(d, 3); const h = H(); await P.register(d, p.batch.id, h, NOW() + 300); land(h, p.batch.items, false);

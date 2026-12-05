@@ -15,7 +15,7 @@ export const RULES = {
   yearBudget: 400000000,   // FINPI, hard maximum per programme year (10% of the 4,000,000,000 user rewards share)
   yearStart: Date.UTC(2026, 11, 1)  // programme year 1 starts 1 December 2026 (UTC)
 };
-const ACTIVE = "status IN ('held', 'pending', 'batched', 'sent', 'claimed')";   // counts toward limits and budgets; 'void' does not
+const ACTIVE = "status IN ('held', 'pending', 'batched', 'sent', 'claimed', 'removed')";   // counts toward limits and budgets; 'void' does not
 const G_RE = /^G[A-Z2-7]{55}$/;
 const r7 = (n) => Math.round(Number(n) * 1e7) / 1e7;
 const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
