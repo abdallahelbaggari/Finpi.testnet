@@ -49,7 +49,11 @@ const rw = async (d, id) => d.prepare('SELECT * FROM rewards WHERE id = ?').bind
 { const d = await setup(); const p = await pay(d, 'u5', 'u1', 1, 'paid', T0); const r = await R.onTransferPaid(d, p, T0);
   ok('no wallet address: reward held, not payable', r.status === 'held');
   await d.prepare("UPDATE users SET addr = ? WHERE uid = 'u5'").bind(A('E')).run(); const k = await R.releaseHeld(d, 'u5'); const x = await rw(d, 'pay:' + p);
-  ok('wallet address added: held reward becomes pending', k === 1 && x.status === 'pending' && x.addr === A('E')); }
+  ok('wallet address added: held reward becomes pending', k === 1 && x.status === 'pending' && x.addr === A('E'));
+  await d.prepare("UPDATE users SET addr = ? WHERE uid = 'u5'").bind(A('F')).run(); await R.releaseHeld(d, 'u5');
+  ok('wallet address changed: pending reward follows the new address', (await rw(d, 'pay:' + p)).addr === A('F'));
+  await d.prepare("UPDATE rewards SET status = 'batched' WHERE id = ?").bind('pay:' + p).run(); await d.prepare("UPDATE users SET addr = ? WHERE uid = 'u5'").bind(A('G')).run(); await R.releaseHeld(d, 'u5');
+  ok('wallet address changed: batched reward keeps its address', (await rw(d, 'pay:' + p)).addr === A('F')); }
 // 4 · referrals
 { const d = await setup();
   ok('self-referral refused', (await R.recordReferral(d, 'u1', 'amina', T0)) === 'You cannot refer yourself');

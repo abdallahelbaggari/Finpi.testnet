@@ -136,6 +136,8 @@ export async function onTransferRefunded(d, pid, now) {
 export async function releaseHeld(d, uid) {
   await rewardsDb(d); const a = await userAddr(d, uid); if (!a) return 0;
   const r = await d.prepare("UPDATE rewards SET addr = ?, status = 'pending', reason = '' WHERE uid = ? AND status = 'held'").bind(a, String(uid)).run();
+  // a changed wallet address also applies to rewards not yet in a payout batch (never to batched, sent or claimed ones)
+  await d.prepare("UPDATE rewards SET addr = ? WHERE uid = ? AND status = 'pending' AND addr <> ?").bind(a, String(uid), a).run();
   return (r.meta && r.meta.changes) || 0;
 }
 
