@@ -76,7 +76,8 @@ export async function prepare(d, max, now) {
   const total = r7(pick.reduce((s, r) => s + Number(r.amount), 0));
   if (st.finpi - total < LIQUIDITY_RESERVE - 1e-7) return { ok: false, error: 'Blocked: this batch would use the liquidity reserve', state: st };
   const id = 'b' + now.toString(36) + Math.random().toString(36).slice(2, 6);
-  await d.prepare("INSERT INTO reward_batches (id, status, ids, total, ts, native_before, sponsoring_before) VALUES (?, 'prepared', ?, ?, ?, ?, ?)").bind(id, JSON.stringify(pick.map((r) => r.id)), String(total), now, String(st.native), st.sponsoring).run();
+  // spendable (balance minus the required minimum) is recorded: a claimable balance raises the minimum, it does not lower the balance
+  await d.prepare("INSERT INTO reward_batches (id, status, ids, total, ts, native_before, sponsoring_before) VALUES (?, 'prepared', ?, ?, ?, ?, ?)").bind(id, JSON.stringify(pick.map((r) => r.id)), String(total), now, String(st.spendable), st.sponsoring).run();
   const locked = [];
   for (const r of pick) { const u = await d.prepare("UPDATE rewards SET status = 'batched', batch_id = ? WHERE id = ? AND status = 'pending'").bind(id, r.id).run(); if (u.meta && u.meta.changes) locked.push(r.id); }
   if (locked.length !== pick.length) {   // another worker took some: release ours and give up this batch
@@ -134,7 +135,7 @@ export async function verify(d, batchId, now) {
   for (const x of rows) await d.prepare("UPDATE rewards SET status = 'sent', tx_hash = ?, cb_id = ?, sent_ts = ? WHERE id = ? AND status = 'batched' AND batch_id = ?").bind(b.tx_hash, x.cb, now, x.id, b.id).run();
   // measured on the blockchain: Test-Pi held by the distributor per claimable balance (change in balance minus the fee, per item)
   let measured = '';
-  try { const st = await distributorState(); const fee = Number(tx.fee_charged) / 1e7; measured = String(r7((Number(b.native_before) - st.native - fee) / ids.length)); await d.prepare('UPDATE reward_batches SET fee = ?, measured_reserve = ? WHERE id = ?').bind(String(fee), measured, b.id).run(); } catch (e) {}
+  try { const st = await distributorState(); const fee = Number(tx.fee_charged) / 1e7; measured = String(r7((Number(b.native_before) - st.spendable - fee) / ids.length)); await d.prepare('UPDATE reward_batches SET fee = ?, measured_reserve = ? WHERE id = ?').bind(String(fee), measured, b.id).run(); } catch (e) {}
   await d.prepare("UPDATE reward_batches SET status = 'confirmed', done_ts = ? WHERE id = ?").bind(now, b.id).run();
   return { ok: true, confirmed: true, measured_reserve: measured, batch: await batchView(d, await d.prepare('SELECT * FROM reward_batches WHERE id = ?').bind(b.id).first()) };
 }

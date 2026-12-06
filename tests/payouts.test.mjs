@@ -28,7 +28,7 @@ globalThis.fetch = async (url) => { const u = new URL(url), p = u.pathname, J = 
 let hn = 0; const H = () => (++hn).toString(16).padStart(64, 'a');
 function land(hash, items, okk, src) { const ops = items.map((r) => ({ type: 'create_claimable_balance', asset: 'FINPI:' + P.ISSUER, amount: String(r.amount), claimants: [{ destination: r.addr }] }));
   CH.txs[hash] = { h: hash, ok: okk, src: src || P.CFG.distributor, fee: 100000 * items.length, ops };
-  CH.native -= 0.01 * items.length; if (okk) { items.forEach((r, i) => { CH.cbs[hash.slice(0, 8) + i] = 1; }); CH.finpi -= items.reduce((s, r) => s + Number(r.amount), 0); CH.native -= 0.5 * items.length; CH.sponsoring += items.length; } }
+  CH.native -= 0.01 * items.length; if (okk) { items.forEach((r, i) => { CH.cbs[hash.slice(0, 8) + i] = 1; }); CH.finpi -= items.reduce((s, r) => s + Number(r.amount), 0); CH.sponsoring += items.length; } }
 async function setup() { const d = D1(); await d.exec('CREATE TABLE users (uid TEXT PRIMARY KEY, username TEXT, ts INTEGER, addr TEXT)');
   await d.exec('CREATE TABLE transfers (pid TEXT PRIMARY KEY, from_uid TEXT, from_user TEXT, to_uid TEXT, to_user TEXT, amount TEXT, narr TEXT, status TEXT, a2u_id TEXT, a2u_txid TEXT, to_addr TEXT, err TEXT, ts INTEGER, done_ts INTEGER)'); await R.rewardsDb(d); await P.payoutDb(d); return d; }
 let rn = 0; async function reward(d, a, amt) { const id = 'pay:t' + (++rn); await d.prepare("INSERT INTO rewards (id, kind, uid, username, addr, amount, source_pid, status, day, month, yr, ts) VALUES (?, 'payment', ?, ?, ?, ?, ?, 'pending', '2026-12-05', '2026-12', 0, ?)").bind(id, 'u' + rn, 'user' + rn, a, String(amt || 10), 't' + rn, rn).run(); return id; }
