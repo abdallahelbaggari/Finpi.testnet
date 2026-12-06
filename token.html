@@ -149,6 +149,14 @@ a{color:var(--brand)}
   </div>
 </div>
 
+<div class="card" id="cP">
+  <h2><span class="n">5</span>Testnet pool test</h2>
+  <p class="note">Pi Testnet only. Sends a test amount of FINPI from the user rewards share to the everyday Pi Wallet (GCRY5…UV3HX), where the FINPI/Test-Pi pool is created in Pi Wallet. Recorded as a technical test. The liquidity reserve is never used.</p>
+  <label for="pAmt">FINPI to send (at most 100,000)</label>
+  <input id="pAmt" type="text" inputmode="numeric" value="10000">
+  <button id="pGo" disabled>Review transfer</button>
+</div>
+
 <div class="card">
   <h2>Activity</h2>
   <div id="log">—</div>
@@ -662,6 +670,23 @@ a{color:var(--brand)}
     await rVerify();
   };
   setInterval(function () { if (rBatch && rBatch.status === 'submitted' && !busy) rVerify(); }, 20000);
+
+  /* ---------- 5. Testnet pool test: a capped test amount to the everyday Pi Wallet (owner signs) ---------- */
+  function pPaint() { var da = dash.ac[dedPub()], pl = line(dash.ac[PI_WALLET]); $('pGo').disabled = busy || !S || !ded || !line(da) || !pl; }
+  $('pGo').onclick = async function () {
+    if (busy) return;
+    var amt = String($('pAmt').value || '').replace(/,/g, '').trim();
+    if (!/^\d+$/.test(amt) || Number(amt) < 1 || Number(amt) > 100000) return log('Enter a whole amount from 1 to 100,000.', 'bad');
+    await loadDash();
+    var da = dash.ac[dedPub()], dl = line(da), bal = dl ? Number(dl.balance) : 0;
+    if (!line(dash.ac[PI_WALLET])) return log('The Pi Wallet has no FINPI trustline.', 'bad');
+    if (bal - Number(amt) < 1000000000) return log('Blocked: this would use the liquidity reserve.', 'bad');
+    await send(ded, [S.Operation.payment({ destination: PI_WALLET, asset: new S.Asset(CODE, ISSUER), amount: amt })], [ded], 'Technical test: ' + fmt(amt) + ' FINPI to the Pi Wallet for the Testnet pool',
+      { expect: 'Pi Testnet only. From the user rewards share; liquidity reserve kept: ' + fmt(bal - Number(amt) >= 1000000000 ? 1000000000 : 0) + ' FINPI.' });
+    pPaint();
+  };
+  var _repaint2 = repaint; repaint = function () { _repaint2(); pPaint(); };
+  var _paintD2 = paintD; paintD = function () { _paintD2(); pPaint(); };
 
   paintDash(); paintS(); loadDash().then(rOverview); loadLib();
 })();
