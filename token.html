@@ -150,22 +150,26 @@ a{color:var(--brand)}
 </div>
 
 <div class="card" id="cP">
-  <h2><span class="n">5</span>Testnet pool test</h2>
-  <p class="note">Pi Testnet only. Sends a test amount of FINPI from the user rewards share to the everyday Pi Wallet (GCRY5…UV3HX), where the FINPI/Test-Pi pool is created in Pi Wallet. Recorded as a technical test. The liquidity reserve is never used.</p>
-  <label for="pAmt">FINPI to send (at most 100,000)</label>
-  <input id="pAmt" type="text" inputmode="numeric" value="10000">
-  <button id="pGo" disabled>Review transfer</button>
+  <h2><span class="n">5</span>Locked liquidity (Pi Testnet)</h2>
+  <p class="note">Each stage creates a new liquidity wallet that deposits FINPI and Test-Pi into the FINPI/Test-Pi pool on Pi's AMM, then locks its own key in the same transaction, so this liquidity can never be withdrawn by anyone. FINPI comes from the user rewards share; the 1,000,000,000 liquidity reserve is not used.</p>
+  <table id="pTbl"></table>
+  <label for="pF">FINPI for this stage</label>
+  <input id="pF" type="text" inputmode="decimal" value="1000">
+  <label for="pP">Test-Pi for this stage</label>
+  <input id="pP" type="text" inputmode="decimal" value="1000">
+  <div class="row"><button class="alt" id="pCheck">Check pool</button><button id="pGo" disabled>Review locked deposit</button></div>
 </div>
 
-<div class="card" id="cP">
-  <h2><span class="n">5</span>Testnet liquidity pool</h2>
-  <p class="note">Pi Testnet only. A FINPI/Test-Pi pool on Pi's own AMM, funded from the user rewards share as a recorded technical test. The 1,000,000,000 liquidity reserve is never used. The starting price is set only by the two amounts below; Test-Pi has no value.</p>
-  <table id="pTbl"></table>
-  <label for="pF">FINPI to deposit</label>
-  <input id="pF" type="text" inputmode="decimal" value="10000">
-  <label for="pP">Test-Pi to deposit</label>
-  <input id="pP" type="text" inputmode="decimal" value="10">
-  <div class="row"><button class="alt" id="pCheck">Check pool</button><button id="pGo" disabled>Review deposit</button></div>
+<div class="card" id="cX">
+  <h2><span class="n">6</span>Share vesting</h2>
+  <p class="note">Locks a share wallet's FINPI on the blockchain in 16 equal quarterly releases over four years, claimable only by that wallet and only from each date. Signed with that share wallet's key from paper.</p>
+  <label for="xSel">Share</label>
+  <select id="xSel" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:14px system-ui"><option value="eco">Ecosystem development · 2,000,000,000</option><option value="mer">Merchant incentives · 1,500,000,000</option><option value="tre">Treasury and development · 1,000,000,000</option></select>
+  <label for="xSecIn">Share wallet secret key</label>
+  <input id="xSecIn" type="password" autocomplete="off" spellcheck="false" placeholder="S…">
+  <button class="alt" id="xLoad">Load</button>
+  <table id="xTbl"></table>
+  <button id="xGo" disabled>Review vesting locks</button>
 </div>
 
 <div class="card">
@@ -266,6 +270,8 @@ a{color:var(--brand)}
       var tw = HOLDERS.team || sessHolders.team; teamLocked = 0; teamLocks = [];
       if (tw) { try { var cr = await fetch(HORIZON + '/claimable_balances?claimant=' + tw + '&limit=50'), cj = await cr.json(); teamLocks = ((cj._embedded && cj._embedded.records) || []).filter(function (b) { return b.asset === CODE + ':' + ISSUER; }); teamLocks.forEach(function (b) { teamLocked += Number(b.amount); }); } catch (e3) {} }
       try { var lr = await fetch(HORIZON + '/ledgers?order=desc&limit=1'), lj = await lr.json(); var L0 = lj._embedded.records[0]; baseReserve = Number(L0.base_reserve_in_stroops) / 1e7; } catch (e4) {}
+      dash.locked = {};
+      for (var k of ['eco', 'mer', 'tre']) { var hw = HOLDERS[k]; if (!hw) continue; try { var xr = await fetch(HORIZON + '/claimable_balances?claimant=' + hw + '&limit=50'), xj = await xr.json(); dash.locked[hw] = ((xj._embedded && xj._embedded.records) || []).filter(function (b) { return b.asset === CODE + ':' + ISSUER; }).reduce(function (s2, b) { return s2 + Number(b.amount); }, 0); } catch (e5) {} }
       dash.issued = rec ? String(Number(rec.amount || (rec.balances && rec.balances.authorized) || 0) + Number(rec.claimable_balances_amount || 0) + Number(rec.liquidity_pools_amount || 0)) : '0';
     } catch (e) { log('Could not read the network: ' + (e.message || e), 'bad'); }
     paintDash(); paintD(); paintV(); paintS();
@@ -281,7 +287,7 @@ a{color:var(--brand)}
       var h = holderOf(a.id), ac = h ? dash.ac[h] : null, l = line(ac), sub = el('span');
       sub.appendChild(document.createTextNode(a.pct + ' · ' + a.rule));
       if (h) { sub.appendChild(document.createElement('br')); sub.appendChild(link(HORIZON + '/accounts/' + h, h)); }
-      var right = a.id === 'liq' ? 'In distributor, not moved' : a.id === 'rewards' ? (l ? fmt(l.balance) + ' in distributor' : '—') : a.id === 'team' ? (teamLocked ? fmt(teamLocked) + ' locked' : (h ? 'Wallet created; locks pending' : 'Locks not created')) : !h ? 'Wallet not created' : (l ? fmt(l.balance) + ' held' : 'No FINPI line');
+      var right = a.id === 'liq' ? 'In distributor, not moved' : a.id === 'rewards' ? (l ? fmt(l.balance) + ' in distributor' : '—') : a.id === 'team' ? (teamLocked ? fmt(teamLocked) + ' locked' : (h ? 'Wallet created; locks pending' : 'Locks not created')) : !h ? 'Wallet not created' : ((l && Number(l.balance) > 0 ? fmt(l.balance) + ' held' : '') + ((dash.locked || {})[h] ? ((l && Number(l.balance) > 0) ? ' · ' : '') + fmt(dash.locked[h]) + ' locked' : '') || (l ? '0 held' : 'No FINPI line'));
       row(t, a.name + ' · ' + fmt(a.amt), sub, right, h && l ? '' : 'warn');
     });
     row(t, 'Total', null, fmt(total), total === Number(MAX) ? 'ok' : 'bad');
@@ -335,7 +341,8 @@ a{color:var(--brand)}
       var t;
       if (o.type === 'changeTrust' && lp) t = ['Add pool share trustline', 'FINPI/Test-Pi pool · fee 0.30%'];
       else if (o.type === 'createAccount') t = ['Create account', 'Starting balance ' + o.startingBalance + ' Test-Pi → ' + o.destination];
-      else if (o.type === 'changeTrust') t = ['Add trustline', as + ' · limit ' + fmt(o.limit)];
+      else if (o.type === 'changeTrust') t = ['Add trustline', as + (o.limit && Number(o.limit) < 9e11 ? ' · limit ' + fmt(o.limit) : '')];
+      else if (o.type === 'setOptions' && Number(o.masterWeight) === 0) t = ['Lock this wallet', 'master key weight 0: the wallet can never sign again'];
       else if (o.type === 'payment') t = ['Payment', fmt(o.amount) + ' ' + as + ' → ' + o.destination];
       else if (o.type === 'createClaimableBalance') t = ['Claimable balance', fmt(o.amount) + ' ' + as + ' · claimant ' + o.claimants.map(function (c) { return c.destination; }).join(', ') + (notes && notes[i] ? ' · ' + notes[i] : '')];
       else if (o.type === 'claimClaimableBalance') t = ['Claim time-locked balance', o.balanceId];
@@ -685,73 +692,103 @@ a{color:var(--brand)}
   };
   setInterval(function () { if (rBatch && rBatch.status === 'submitted' && !busy) rVerify(); }, 20000);
 
-  /* ---------- 5. Testnet pool test: a capped test amount to the everyday Pi Wallet (owner signs) ---------- */
-  function pPaint() { var da = dash.ac[dedPub()], pl = line(dash.ac[PI_WALLET]); $('pGo').disabled = busy || !S || !ded || !line(da) || !pl; }
-  $('pGo').onclick = async function () {
-    if (busy) return;
-    var amt = String($('pAmt').value || '').replace(/,/g, '').trim();
-    if (!/^\d+$/.test(amt) || Number(amt) < 1 || Number(amt) > 100000) return log('Enter a whole amount from 1 to 100,000.', 'bad');
-    await loadDash();
-    var da = dash.ac[dedPub()], dl = line(da), bal = dl ? Number(dl.balance) : 0;
-    if (!line(dash.ac[PI_WALLET])) return log('The Pi Wallet has no FINPI trustline.', 'bad');
-    if (bal - Number(amt) < 1000000000) return log('Blocked: this would use the liquidity reserve.', 'bad');
-    await send(ded, [S.Operation.payment({ destination: PI_WALLET, asset: new S.Asset(CODE, ISSUER), amount: amt })], [ded], 'Technical test: ' + fmt(amt) + ' FINPI to the Pi Wallet for the Testnet pool',
-      { expect: 'Pi Testnet only. From the user rewards share; liquidity reserve kept: ' + fmt(bal - Number(amt) >= 1000000000 ? 1000000000 : 0) + ' FINPI.' });
-    pPaint();
-  };
-  var _repaint2 = repaint; repaint = function () { _repaint2(); pPaint(); };
-  var _paintD2 = paintD; paintD = function () { _paintD2(); pPaint(); };
 
-  /* ---------- 5. Testnet liquidity pool (owner-signed; technical test from the user rewards share) ---------- */
-  var pool = { asset: null, id: '', rec: null };
+
+  /* ---------- 5. locked liquidity: a fresh wallet deposits and locks itself in one transaction ---------- */
+  var pool = { asset: null, id: '', rec: null, locks: [] };
   function poolAsset() {
     if (pool.asset) return pool.asset;
-    var A = S.Asset.native(), B = new S.Asset(CODE, ISSUER);   // canonical order: native first
-    pool.asset = new S.LiquidityPoolAsset(A, B, S.LiquidityPoolFeeV18 || 30);
+    pool.asset = new S.LiquidityPoolAsset(S.Asset.native(), new S.Asset(CODE, ISSUER), S.LiquidityPoolFeeV18 || 30);
     pool.id = S.getLiquidityPoolId('constant_product', pool.asset.getLiquidityPoolParameters()).toString('hex');
     return pool.asset;
   }
+  function reserves(rec) { var o = { P: 0, F: 0 }; (rec ? rec.reserves : []).forEach(function (x) { if (x.asset === 'native') o.P = Number(x.amount); else o.F = Number(x.amount); }); return o; }
   async function poolLoad() {
-    if (!S) return;
-    poolAsset();
+    if (!S) return; poolAsset();
     try { var r = await fetch(HORIZON + '/liquidity_pools/' + pool.id); pool.rec = r.ok ? await r.json() : null; } catch (e) { pool.rec = null; }
     poolPaint();
   }
+  function num(v) { v = String(v || '').replace(/,/g, '').trim(); return /^\d+(\.\d{1,7})?$/.test(v) ? Number(v) : NaN; }
   function poolPaint() {
-    var t = $('pTbl'); t.innerHTML = ''; if (!S) return;
-    var rec = pool.rec, res = rec ? rec.reserves : [], rP = 0, rF = 0;
-    res.forEach(function (x) { if (x.asset === 'native') rP = Number(x.amount); else rF = Number(x.amount); });
-    row(t, 'Pool', pool.id, rec ? 'Exists' : 'Not created', rec ? 'ok' : 'warn');
-    if (rec) { row(t, 'Reserves', null, fmt(rF) + ' FINPI · ' + fmt(rP) + ' Test-Pi'); row(t, 'Pool price', null, rF ? fmt(rP / rF) + ' Test-Pi per FINPI' : '—'); }
-    var f = Number($('pF').value.replace(/,/g, '')), p = Number($('pP').value.replace(/,/g, ''));
-    row(t, 'Starting price from these amounts', null, f > 0 && p > 0 ? fmt(p / f) + ' Test-Pi per FINPI' : '—');
-    var da = dash.ac[dedPub()], dl = line(da), bal = dl ? Number(dl.balance) : 0, need = (rec ? 0 : 2 * baseReserve) + p + 0.05;
-    if (ded) { row(t, 'Distributor FINPI after deposit', 'liquidity reserve 1,000,000,000 must stay', fmt(bal - f), bal - f >= 1000000000 ? 'ok' : 'bad'); row(t, 'Distributor Test-Pi needed', 'deposit + pool trustline reserve + fees', fmt(need) + ' (spendable ' + fmt(available(da)) + ')', available(da) >= need ? '' : 'bad'); }
-    var okAmt = f > 0 && p > 0 && /^\d+(\.\d{1,7})?$/.test(String(f)) && /^\d+(\.\d{1,7})?$/.test(String(p));
-    $('pGo').disabled = busy || !ded || !dl || !okAmt || bal - f < 1000000000 || available(da) < need;
+    var t = $('pTbl'); if (!t || !S) return; t.innerHTML = '';
+    var rec = pool.rec, R = reserves(rec), f = num($('pF').value), p = num($('pP').value);
+    row(t, 'FINPI/Test-Pi pool', pool.id, rec ? 'Exists' : 'Not created', rec ? 'ok' : 'warn');
+    if (rec) { row(t, 'Pool reserves', null, fmt(R.F) + ' FINPI · ' + fmt(R.P) + ' Test-Pi'); row(t, 'Pool price', null, R.F ? '1 FINPI = ' + fmt(R.P / R.F) + ' Test-Pi' : '—'); row(t, 'Pool shares issued', null, fmt(rec.total_shares)); }
+    row(t, 'This stage', null, f > 0 && p > 0 ? fmt(f) + ' FINPI + ' + fmt(p) + ' Test-Pi · 1 FINPI = ' + fmt(p / f) + ' Test-Pi' : '—');
+    if (rec && R.F > 0 && f > 0 && p > 0 && Math.abs(p / f - R.P / R.F) / (R.P / R.F) > 0.02) row(t, 'Price check', 'a stage must match the pool price', 'Adjust to ' + fmt(f * R.P / R.F) + ' Test-Pi', 'bad');
+    var da = dash.ac[dedPub()], dl = line(da), bal = dl ? Number(dl.balance) : 0, need = p + 3;
+    if (ded) {
+      row(t, 'Distributor FINPI after stage', 'liquidity reserve 1,000,000,000 must stay', fmt(bal - f), bal - f >= 1000000000 ? 'ok' : 'bad');
+      row(t, 'Distributor Test-Pi needed', 'stage Test-Pi + about 3 for the new wallet\'s reserves and fees', fmt(need) + ' (spendable ' + fmt(available(da)) + ')', available(da) >= need ? '' : 'bad');
+    }
+    var priceOk = !(rec && R.F > 0) || Math.abs(p / f - R.P / R.F) / (R.P / R.F) <= 0.02;
+    $('pGo').disabled = busy || !ded || !dl || !(f > 0) || !(p > 0) || !priceOk || bal - f < 1000000000 || available(da) < need;
   }
   $('pF').oninput = poolPaint; $('pP').oninput = poolPaint;
   $('pCheck').onclick = function () { loadDash().then(poolLoad); };
   $('pGo').onclick = async function () {
     if (busy) return; $('pGo').disabled = true;
     await loadDash(); await poolLoad();
-    var f = Number($('pF').value.replace(/,/g, '')), p = Number($('pP').value.replace(/,/g, '')), da = dash.ac[dedPub()], dl = line(da);
-    if (!dl || Number(dl.balance) - f < 1000000000) return log('Blocked: this deposit would use the liquidity reserve.', 'bad');
-    var price = p / f, rec = pool.rec, rP = 0, rF = 0;
-    if (rec) rec.reserves.forEach(function (x) { if (x.asset === 'native') rP = Number(x.amount); else rF = Number(x.amount); });
-    if (rF > 0) price = rP / rF;   // an existing pool: deposit at its current price
-    var lo = (price * 0.95).toFixed(7), hi = (price * 1.05).toFixed(7);
-    var hasShare = da.balances.some(function (b) { return b.asset_type === 'liquidity_pool_shares' && b.liquidity_pool_id === pool.id; });
-    var ops = [];
-    if (!hasShare) ops.push(S.Operation.changeTrust({ asset: poolAsset() }));
-    ops.push(S.Operation.liquidityPoolDeposit({ liquidityPoolId: pool.id, maxAmountA: String(p), maxAmountB: String(f), minPrice: lo, maxPrice: hi }));
-    var r = await send(ded, ops, [ded], 'Testnet pool deposit: ' + fmt(f) + ' FINPI + ' + fmt(p) + ' Test-Pi', { expect: 'Pi Testnet technical test from the user rewards share. The liquidity reserve is not used.' });
-    if (r.ok) { RECORDS.push({ label: 'Testnet pool deposit (technical test): ' + fmt(f) + ' FINPI + ' + fmt(p) + ' Test-Pi', hash: r.hash }); paintDash(); }
-    await poolLoad();
+    var f = num($('pF').value), p = num($('pP').value), da = dash.ac[dedPub()], dl = line(da), R = reserves(pool.rec);
+    if (!dl || Number(dl.balance) - f < 1000000000) { log('Blocked: this stage would use the liquidity reserve.', 'bad'); return poolPaint(); }
+    var price = R.F > 0 ? R.P / R.F : p / f, lk = S.Keypair.random(), A = new S.Asset(CODE, ISSUER);
+    var ops = [
+      S.Operation.createAccount({ destination: lk.publicKey(), startingBalance: String(Math.round((p + 3) * 1e7) / 1e7) }),
+      S.Operation.changeTrust({ asset: A, source: lk.publicKey() }),
+      S.Operation.payment({ destination: lk.publicKey(), asset: A, amount: String(f) }),
+      S.Operation.changeTrust({ asset: poolAsset(), source: lk.publicKey() }),
+      S.Operation.liquidityPoolDeposit({ liquidityPoolId: pool.id, maxAmountA: String(p), maxAmountB: String(f), minPrice: (price * 0.98).toFixed(7), maxPrice: (price * 1.02).toFixed(7), source: lk.publicKey() }),
+      S.Operation.setOptions({ masterWeight: 0, source: lk.publicKey() })
+    ];
+    var r = await send(ded, ops, [ded, lk], 'Locked liquidity stage: ' + fmt(f) + ' FINPI + ' + fmt(p) + ' Test-Pi', { expect: 'New liquidity wallet ' + lk.publicKey() + ' deposits into the pool and locks its key in this same transaction. This liquidity can never be withdrawn. Its key is not shown and not kept.' });
+    if (r.ok) { RECORDS.push({ label: 'Locked liquidity wallet ' + lk.publicKey() + ': ' + fmt(f) + ' FINPI + ' + fmt(p) + ' Test-Pi', hash: r.hash }); log('Locked liquidity wallet: ' + lk.publicKey(), 'ok'); paintDash(); }
+    lk = null; await poolLoad();
   };
   var _pd = paintD; paintD = function () { _pd(); try { poolPaint(); } catch (e) {} };
 
-  paintDash(); paintS(); loadDash().then(rOverview); loadLib().then(function () { loadDash().then(poolLoad); });
+  /* ---------- 6. share vesting: 16 quarterly self-claimable locks per share wallet ---------- */
+  var xKP = null, xSched = null;
+  function xSchedule(total) {
+    var out = [], d0 = new Date(), each = Math.floor(total * 1e7 / 16) / 1e7, used = 0;
+    for (var i = 1; i <= 16; i++) {
+      var d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 3 * i, d0.getUTCDate(), d0.getUTCHours(), d0.getUTCMinutes(), 0));
+      var amt = i < 16 ? each : Math.round((total - used) * 1e7) / 1e7; used += each;
+      out.push({ q: i, t: Math.floor(d.getTime() / 1000), amt: amt });
+    }
+    return out;
+  }
+  function xPaint() {
+    var t = $('xTbl'); t.innerHTML = ''; if (!xKP) { $('xGo').disabled = true; return; }
+    var id = $('xSel').value, a = dash.ac[xKP.publicKey()], l = line(a), bal = l ? Number(l.balance) : 0;
+    row(t, 'Wallet', xKP.publicKey(), a ? 'Active' : 'Not found', a ? 'ok' : 'bad');
+    row(t, 'FINPI to lock', null, fmt(bal));
+    xSched = bal > 0 ? xSchedule(bal) : null;
+    if (xSched) { row(t, 'Releases', '16 every 3 months, first ' + new Date(xSched[0].t * 1000).toUTCString().slice(5, 16) + ', last ' + new Date(xSched[15].t * 1000).toUTCString().slice(5, 16), fmt(xSched[0].amt) + ' each'); }
+    var need = 16 * baseReserve + 0.3;
+    row(t, 'Test-Pi needed in this wallet', '16 lock reserves + fees; top it up with Pi Wallet Pay if short', fmt(need) + ' (spendable ' + fmt(available(a)) + ')', available(a) >= need ? '' : 'bad');
+    $('xGo').disabled = busy || !a || !xSched || available(a) < need;
+  }
+  $('xSel').onchange = function () { xKP = null; $('xTbl').innerHTML = ''; $('xGo').disabled = true; };
+  $('xLoad').onclick = async function () {
+    var id = $('xSel').value, want = HOLDERS[id];
+    try { var kp = keyFrom($('xSecIn').value); } catch (e) { $('xSecIn').value = ''; return log(e.message, 'bad'); }
+    $('xSecIn').value = '';
+    if (kp.publicKey() !== want) return log('This key does not belong to the ' + $('xSel').selectedOptions[0].text.split(' · ')[0] + ' wallet (' + want + ').', 'bad');
+    xKP = kp; dash.ac[kp.publicKey()] = await acct(kp.publicKey()); log('Share wallet loaded: ' + kp.publicKey()); xPaint();
+  };
+  $('xGo').onclick = async function () {
+    if (!xKP || !xSched || busy) return; $('xGo').disabled = true;
+    var A = new S.Asset(CODE, ISSUER), me = xKP.publicKey();
+    var ops = xSched.map(function (x) { return S.Operation.createClaimableBalance({ asset: A, amount: String(x.amt), claimants: [new S.Claimant(me, S.Claimant.predicateNot(S.Claimant.predicateBeforeAbsoluteTime(String(x.t))))] }); });
+    var notes = xSched.map(function (x) { return 'release ' + x.q + ', claimable from ' + new Date(x.t * 1000).toUTCString(); });
+    var name = $('xSel').selectedOptions[0].text.split(' · ')[0];
+    var r = await send(xKP, ops, [xKP], name + ': 16 quarterly vesting locks', { notes: notes, expect: 'Only this wallet can claim each release, and only from its date.' });
+    if (r.ok) RECORDS.push({ label: name + ': 16 quarterly vesting locks', hash: r.hash });
+    dash.ac[me] = await acct(me); xPaint(); paintDash();
+  };
+
+
+  paintDash(); paintS(); loadDash().then(rOverview); loadLib().then(function () { loadDash().then(function () { poolLoad(); }); });
 })();
 </script>
 </body>
