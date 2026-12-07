@@ -157,7 +157,7 @@ a{color:var(--brand)}
   <p class="note">Each stage creates a new liquidity wallet that deposits FINPI and Test-Pi into the FINPI/Test-Pi pool on Pi's AMM, then locks its own key in the same transaction, so this liquidity can never be withdrawn by anyone. FINPI comes from the user rewards share; the 1,000,000,000 liquidity reserve is not used.</p>
   <table id="pTbl"></table>
   <label for="pF">FINPI for this stage</label>
-  <input id="pF" type="text" inputmode="decimal" value="1000">
+  <input id="pF" type="text" inputmode="decimal" value="100000">
   <label for="pP">Test-Pi for this stage</label>
   <input id="pP" type="text" inputmode="decimal" value="1000">
   <div class="row"><button class="alt" id="pCheck">Check pool</button><button id="pGo" disabled>Review locked deposit</button></div>
@@ -714,7 +714,7 @@ a{color:var(--brand)}
 
 
   /* ---------- 5. locked liquidity: a fresh wallet deposits and locks itself in one transaction ---------- */
-  var pool = { asset: null, id: '', rec: null, locks: [] };
+  var pool = { asset: null, id: '', rec: null, locks: [] }, OPEN_PRICE = 0.01;   // opening price: 1 FINPI = 0.01 Test-Pi (1 Test-Pi = 100 FINPI)
   function poolAsset() {
     if (pool.asset) return pool.asset;
     pool.asset = new S.LiquidityPoolAsset(S.Asset.native(), new S.Asset(CODE, ISSUER), S.LiquidityPoolFeeV18 || 30);
@@ -732,15 +732,16 @@ a{color:var(--brand)}
     var t = $('pTbl'); if (!t || !S) return; t.innerHTML = '';
     var rec = pool.rec, R = reserves(rec), f = num($('pF').value), p = num($('pP').value);
     row(t, 'FINPI/Test-Pi pool', pool.id, rec ? 'Exists' : 'Not created', rec ? 'ok' : 'warn');
-    if (rec) { row(t, 'Pool reserves', null, fmt(R.F) + ' FINPI · ' + fmt(R.P) + ' Test-Pi'); row(t, 'Pool price', null, R.F ? '1 FINPI = ' + fmt(R.P / R.F) + ' Test-Pi' : '—'); row(t, 'Pool shares issued', null, fmt(rec.total_shares)); }
-    row(t, 'This stage', null, f > 0 && p > 0 ? fmt(f) + ' FINPI + ' + fmt(p) + ' Test-Pi · 1 FINPI = ' + fmt(p / f) + ' Test-Pi' : '—');
+    if (rec) { row(t, 'Pool reserves', null, fmt(R.F) + ' FINPI · ' + fmt(R.P) + ' Test-Pi'); row(t, 'Pool price', null, R.F ? '1 Test-Pi = ' + fmt(R.F / R.P) + ' FINPI · 1 FINPI = ' + fmt(R.P / R.F) + ' Test-Pi' : '—'); row(t, 'Pool shares issued', null, fmt(rec.total_shares)); }
+    row(t, 'This stage', null, f > 0 && p > 0 ? fmt(f) + ' FINPI + ' + fmt(p) + ' Test-Pi · 1 Test-Pi = ' + fmt(f / p) + ' FINPI' : '—');
+    if (!(rec && R.F > 0)) row(t, 'Opening price', '1 Test-Pi = ' + fmt(1 / OPEN_PRICE) + ' FINPI', f > 0 && p > 0 && Math.abs(p / f - OPEN_PRICE) / OPEN_PRICE <= 0.0001 ? 'Matches' : 'Adjust to ' + fmt(f * OPEN_PRICE) + ' Test-Pi', f > 0 && p > 0 && Math.abs(p / f - OPEN_PRICE) / OPEN_PRICE <= 0.0001 ? 'ok' : 'bad');
     if (rec && R.F > 0 && f > 0 && p > 0 && Math.abs(p / f - R.P / R.F) / (R.P / R.F) > 0.02) row(t, 'Price check', 'a stage must match the pool price', 'Adjust to ' + fmt(f * R.P / R.F) + ' Test-Pi', 'bad');
     var da = dash.ac[dedPub()], dl = line(da), bal = dl ? Number(dl.balance) : 0, need = p + 3;
     if (ded) {
       row(t, 'Distributor FINPI after stage', 'liquidity reserve 1,000,000,000 must stay', fmt(bal - f), bal - f >= 1000000000 ? 'ok' : 'bad');
       row(t, 'Distributor Test-Pi needed', 'stage Test-Pi + about 3 for the new wallet\'s reserves and fees', fmt(need) + ' (spendable ' + fmt(available(da)) + ')', available(da) >= need ? '' : 'bad');
     }
-    var priceOk = !(rec && R.F > 0) || Math.abs(p / f - R.P / R.F) / (R.P / R.F) <= 0.02;
+    var priceOk = rec && R.F > 0 ? Math.abs(p / f - R.P / R.F) / (R.P / R.F) <= 0.02 : Math.abs(p / f - OPEN_PRICE) / OPEN_PRICE <= 0.0001;
     $('pGo').disabled = busy || !ded || !dl || !(f > 0) || !(p > 0) || !priceOk || bal - f < 1000000000 || available(da) < need;
   }
   $('pF').oninput = poolPaint; $('pP').oninput = poolPaint;
@@ -750,6 +751,7 @@ a{color:var(--brand)}
     await loadDash(); await poolLoad();
     var f = num($('pF').value), p = num($('pP').value), da = dash.ac[dedPub()], dl = line(da), R = reserves(pool.rec);
     if (!dl || Number(dl.balance) - f < 1000000000) { log('Blocked: this stage would use the liquidity reserve.', 'bad'); return poolPaint(); }
+    if (!(R.F > 0) && Math.abs(p / f - OPEN_PRICE) / OPEN_PRICE > 0.0001) { log('Blocked: the first stage must open at 1 Test-Pi = ' + fmt(1 / OPEN_PRICE) + ' FINPI.', 'bad'); return poolPaint(); }
     var price = R.F > 0 ? R.P / R.F : p / f, lk = S.Keypair.random(), A = new S.Asset(CODE, ISSUER);
     var ops = [
       S.Operation.createAccount({ destination: lk.publicKey(), startingBalance: String(Math.round((p + 3) * 1e7) / 1e7) }),
