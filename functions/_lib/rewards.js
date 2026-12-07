@@ -4,17 +4,36 @@
    Every amount is an experimental Testnet parameter, not a Mainnet promise. */
 
 export const RULES = {
-  perPayment: 10,          // FINPI per eligible payment
+  rateBps: 50,             // reward = 0.5% of the payment's value, paid in FINPI
+  refPrice: 0.01,          // Test-Pi per FINPI when no FINPI/Test-Pi pool exists yet
+  merchantOnly: true,      // only payments to owner-verified merchants earn
   minPayment: 0.1,         // Test-Pi, smallest eligible payment
   userDaily: 5,            // payment rewards per user per UTC day
   userMonthly: 100,        // payment rewards per user per UTC month
-  referral: 50,            // FINPI to the referrer after the referred user's first eligible payment
+  referralValue: 0.5,      // Test-Pi worth of FINPI to the referrer, once the referred user has paid merchants at least referralMinPaid
+  referralMinPaid: 1,      // Test-Pi of eligible merchant payments by the referred user
   referralMonthly: 10,     // referral rewards per referrer per UTC month
   pairWindowMs: 86400000,  // between the same two users, only the first payment in 24 hours counts (either direction)
-  dailyCap: 10000,         // FINPI, all rewards together, per UTC day (pilot safeguard)
+  ringWindowMs: 7 * 86400000, // no reward when money returns to the payer within 7 days (directly or through one other account)
+  claimDelayMs: 7 * 86400000, // rewards become payable 7 days after they are earned, so abuse can be voided first
+  poolCapPct: 1,           // all rewards together per UTC day: at most 1% of the FINPI in the pool
+  dailyCapFallback: 100000, // FINPI per UTC day while no pool exists
   yearBudget: 400000000,   // FINPI, hard maximum per programme year (10% of the 4,000,000,000 user rewards share)
   yearStart: Date.UTC(2026, 11, 1)  // programme year 1 starts 1 December 2026 (UTC)
 };
+/* FINPI price and pool depth from Pi Testnet (cached for a minute). Replaceable in tests. */
+export const MARKET = {
+  ttl: 60000, at: 0, val: null,
+  async read() {
+    const r = await fetch('https://api.testnet.minepi.com/liquidity_pools?reserves=native,FINPI:GCHPVBHZBKHOXOWHKFNTPEPIION63J7PRQLO4CKSSDUW7NPDZGVSJ2K4&limit=1');
+    if (!r.ok) return null; const j = await r.json(), p = j && j._embedded && j._embedded.records && j._embedded.records[0]; if (!p) return null;
+    let P = 0, F = 0; for (const x of p.reserves) { if (x.asset === 'native') P = Number(x.amount); else F = Number(x.amount); }
+    return F > 0 && P > 0 ? { price: P / F, poolFinpi: F } : null;
+  },
+  async get() { if (Date.now() - this.at < this.ttl) return this.val; try { this.val = await this.read(); } catch (e) { this.val = null; } this.at = Date.now(); return this.val; }
+};
+async function market() { const m = await MARKET.get(); return { price: m ? m.price : RULES.refPrice, cap: m ? m.poolFinpi * RULES.poolCapPct / 100 : RULES.dailyCapFallback }; }
+export async function rewardFor(value) { const m = await market(); return { amount: Math.floor(Number(value) * RULES.rateBps / 10000 / m.price * 1e7) / 1e7, price: m.price }; }
 const ACTIVE = "status IN ('held', 'pending', 'batched', 'sent', 'claimed', 'removed')";   // counts toward limits and budgets; 'void' does not
 const G_RE = /^G[A-Z2-7]{55}$/;
 const r7 = (n) => Math.round(Number(n) * 1e7) / 1e7;
@@ -31,6 +50,7 @@ export async function rewardsDb(d) {
   await d.exec('CREATE TABLE IF NOT EXISTS referrals (referee_uid TEXT PRIMARY KEY, referrer_uid TEXT, referee_addr TEXT, referrer_addr TEXT, status TEXT, reason TEXT, ts INTEGER, qualified_ts INTEGER)');
   await d.exec('CREATE UNIQUE INDEX IF NOT EXISTS referrals_addr ON referrals (referee_addr)');
   await d.exec('CREATE TABLE IF NOT EXISTS reward_adjustments (id INTEGER PRIMARY KEY AUTOINCREMENT, reward_id TEXT, kind TEXT, note TEXT, ts INTEGER)');
+  await d.exec('CREATE TABLE IF NOT EXISTS reward_merchants (uid TEXT PRIMARY KEY, status TEXT, note TEXT, ts INTEGER)');
   await d.exec('CREATE TABLE IF NOT EXISTS reward_batches (id TEXT PRIMARY KEY, status TEXT, ids TEXT, total TEXT, tx_hash TEXT, reserve_per_balance TEXT, ts INTEGER, done_ts INTEGER)');
   ready.add(d);
   return d;
@@ -40,8 +60,9 @@ async function userAddr(d, uid) {
   try { const r = await d.prepare('SELECT addr FROM users WHERE uid = ?').bind(String(uid)).first(); return r && G_RE.test(r.addr || '') ? r.addr : ''; } catch (e) { return ''; }
 }
 async function budgetLeft(d, now, amount) {
+  const cap = (await market()).cap;
   const day = await d.prepare('SELECT COALESCE(SUM(CAST(amount AS REAL)), 0) AS s FROM rewards WHERE day = ? AND ' + ACTIVE).bind(dayOf(now)).first();
-  if (day.s + amount > RULES.dailyCap + 1e-9) return 'daily cap reached';
+  if (day.s + amount > cap + 1e-9) return 'daily cap reached';
   const yr = await d.prepare('SELECT COALESCE(SUM(CAST(amount AS REAL)), 0) AS s FROM rewards WHERE yr = ? AND ' + ACTIVE).bind(yearIndex(now)).first();
   if (yr.s + amount > RULES.yearBudget + 1e-9) return 'year budget reached';
   return '';
@@ -76,6 +97,9 @@ async function paymentIneligible(d, t, now) {
   if (!t.to_uid) return 'not a payment to a FinPi user';
   if (t.to_uid === t.from_uid) return 'payment to yourself';
   if (!(Number(t.amount) + 1e-9 >= RULES.minPayment)) return 'below the minimum payment';
+  if (RULES.merchantOnly && !(await d.prepare("SELECT 1 AS x FROM reward_merchants WHERE uid = ? AND status = 'verified'").bind(t.to_uid).first())) return 'not a verified merchant';
+  const ring = await ringPath(d, t, now);
+  if (ring) { await voidRing(d, ring); return 'circular payments'; }
   const fromAddr = await userAddr(d, t.from_uid), toAddr = await userAddr(d, t.to_uid);
   if (fromAddr && toAddr && fromAddr === toAddr) return 'same wallet on both sides';
   const pair = await d.prepare("SELECT 1 AS x FROM rewards r JOIN transfers p ON p.pid = r.source_pid WHERE r.kind = 'payment' AND r.status <> 'void' AND r.ts > ? AND ((p.from_uid = ? AND p.to_uid = ?) OR (p.from_uid = ? AND p.to_uid = ?)) LIMIT 1")
@@ -85,7 +109,20 @@ async function paymentIneligible(d, t, now) {
   if (dd.n >= RULES.userDaily) return 'daily reward limit reached';
   const mm = await d.prepare("SELECT COUNT(*) AS n FROM rewards WHERE uid = ? AND kind = 'payment' AND month = ? AND " + ACTIVE).bind(t.from_uid, monthOf(now)).first();
   if (mm.n >= RULES.userMonthly) return 'monthly reward limit reached';
-  return await budgetLeft(d, now, RULES.perPayment);
+  return '';
+}
+/* Money that comes back to the payer within the ring window, directly (B→A) or through one other account (B→C→A), or the
+   same in reverse (A was paid by B, or by C who was paid by B). Returns the payment ids of the loop. */
+async function ringPath(d, t, now) {
+  const since = now - RULES.ringWindowMs, A = t.from_uid, B = t.to_uid;
+  const back1 = await d.prepare("SELECT pid FROM transfers WHERE status = 'paid' AND from_uid = ? AND to_uid = ? AND ts > ? LIMIT 1").bind(B, A, since).first();
+  if (back1) return [t.pid, back1.pid];
+  const back2 = await d.prepare("SELECT x.pid AS p1, y.pid AS p2 FROM transfers x JOIN transfers y ON y.from_uid = x.to_uid WHERE x.status = 'paid' AND y.status = 'paid' AND x.from_uid = ? AND y.to_uid = ? AND x.ts > ? AND y.ts > ? AND x.to_uid <> ? AND x.to_uid <> ? LIMIT 1").bind(B, A, since, since, A, B).first();
+  if (back2) return [t.pid, back2.p1, back2.p2];
+  return null;
+}
+async function voidRing(d, pids) {
+  for (const p of pids) await d.prepare("UPDATE rewards SET status = 'void', reason = 'circular payments' WHERE id = ? AND status IN ('held', 'pending')").bind('pay:' + p).run();
 }
 
 /* Called once a transfer is delivered ('paid'). Idempotent: the reward ID is tied to the payment, so a payment is rewarded at most once.
@@ -96,10 +133,11 @@ export async function onTransferPaid(d, pid, now) {
   if (!t) return { ok: false, reason: 'unknown payment' };
   const id = 'pay:' + t.pid;
   if (await d.prepare('SELECT 1 AS x FROM rewards WHERE id = ?').bind(id).first()) return { ok: true, duplicate: true };
-  const why = await paymentIneligible(d, t, now);
+  let why = await paymentIneligible(d, t, now), amount = 0;
+  if (!why) { amount = (await rewardFor(t.amount)).amount; if (!(amount > 0)) why = 'reward too small'; else why = await budgetLeft(d, now, amount); }
   const addr = await userAddr(d, t.from_uid);
   const status = why ? 'void' : addr ? 'pending' : 'held';
-  await insert(d, { id, kind: 'payment', uid: t.from_uid, username: t.from_user, addr, amount: why ? 0 : RULES.perPayment, source_pid: t.pid, status, reason: why || (addr ? '' : 'waiting for wallet address'), ts: now });
+  await insert(d, { id, kind: 'payment', uid: t.from_uid, username: t.from_user, addr, amount: why ? 0 : amount, source_pid: t.pid, status, reason: why || (addr ? '' : 'waiting for wallet address'), ts: now });
   const out = { ok: true, reward: id, status, reason: why };
   if (!why) out.referral = await maybeReferral(d, t, now);
   return out;
@@ -109,14 +147,15 @@ export async function onTransferPaid(d, pid, now) {
 async function maybeReferral(d, t, now) {
   const ref = await d.prepare("SELECT * FROM referrals WHERE referee_uid = ? AND status = 'recorded'").bind(t.from_uid).first();
   if (!ref) return null;
-  const earlier = await d.prepare("SELECT COUNT(*) AS n FROM rewards WHERE uid = ? AND kind = 'payment' AND status <> 'void' AND source_pid <> ?").bind(t.from_uid, t.pid).first();
-  if (earlier.n > 0) { await d.prepare("UPDATE referrals SET status = 'rejected', reason = ? WHERE referee_uid = ?").bind('not the first eligible payment', t.from_uid).run(); return { status: 'rejected' }; }
-  if (t.to_uid === ref.referrer_uid) { await d.prepare("UPDATE referrals SET status = 'rejected', reason = ? WHERE referee_uid = ?").bind('first payment was to the referrer', t.from_uid).run(); return { status: 'rejected' }; }
+  if (t.to_uid === ref.referrer_uid) { await d.prepare("UPDATE referrals SET status = 'rejected', reason = ? WHERE referee_uid = ?").bind('payment was to the referrer', t.from_uid).run(); return { status: 'rejected' }; }
+  const paid = await d.prepare("SELECT COALESCE(SUM(CAST(p.amount AS REAL)), 0) AS s FROM rewards r JOIN transfers p ON p.pid = r.source_pid WHERE r.uid = ? AND r.kind = 'payment' AND r.status <> 'void' AND p.to_uid <> ?").bind(t.from_uid, ref.referrer_uid).first();
+  if (paid.s + 1e-9 < RULES.referralMinPaid) return { status: 'waiting' };
   const mm = await d.prepare("SELECT COUNT(*) AS n FROM rewards WHERE uid = ? AND kind = 'referral' AND month = ? AND " + ACTIVE).bind(ref.referrer_uid, monthOf(now)).first();
-  let why = mm.n >= RULES.referralMonthly ? 'monthly referral limit reached' : await budgetLeft(d, now, RULES.referral);
+  const refAmt = Math.floor(RULES.referralValue / (await market()).price * 1e7) / 1e7;
+  let why = mm.n >= RULES.referralMonthly ? 'monthly referral limit reached' : await budgetLeft(d, now, refAmt);
   const ru = await d.prepare('SELECT username FROM users WHERE uid = ?').bind(ref.referrer_uid).first(), addr = await userAddr(d, ref.referrer_uid);
   const id = 'ref:' + t.from_uid;
-  await insert(d, { id, kind: 'referral', uid: ref.referrer_uid, username: ru ? ru.username : '', addr, amount: why ? 0 : RULES.referral, source_pid: t.pid, status: why ? 'void' : addr ? 'pending' : 'held', reason: why || (addr ? '' : 'waiting for wallet address'), ts: now });
+  await insert(d, { id, kind: 'referral', uid: ref.referrer_uid, username: ru ? ru.username : '', addr, amount: why ? 0 : refAmt, source_pid: t.pid, status: why ? 'void' : addr ? 'pending' : 'held', reason: why || (addr ? '' : 'waiting for wallet address'), ts: now });
   await d.prepare('UPDATE referrals SET status = ?, reason = ?, qualified_ts = ? WHERE referee_uid = ?').bind(why ? 'rejected' : 'qualified', why || '', now, t.from_uid).run();
   return { status: why ? 'rejected' : 'qualified', reward: id };
 }
@@ -148,4 +187,10 @@ export async function summary(d, uid) {
   const t = { earned: 0, held: 0, pending: 0, sent: 0, claimed: 0 };
   rows.forEach((x) => { t.earned += x.s; const k = x.status === 'batched' ? 'pending' : x.status; if (t[k] != null) t[k] += x.s; });
   return t;
+}
+
+/* Owner: verify or unverify a merchant (a FinPi user who receives business payments). */
+export async function setMerchant(d, uid, verified, note, now) {
+  await rewardsDb(d);
+  await d.prepare('INSERT INTO reward_merchants (uid, status, note, ts) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET status = excluded.status, note = excluded.note, ts = excluded.ts').bind(String(uid), verified ? 'verified' : 'removed', String(note || '').slice(0, 80), now || Date.now()).run();
 }

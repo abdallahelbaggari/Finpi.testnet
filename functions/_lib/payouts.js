@@ -3,7 +3,7 @@
    Exactly once: a reward is locked into one batch, the batch's transaction hash is recorded before it is sent,
    and a reward becomes 'sent' only after that exact transaction is found successful on the Pi Testnet blockchain. */
 import { accountToBytes } from './stellar.js';
-import { rewardsDb } from './rewards.js';
+import { rewardsDb, RULES, setMerchant } from './rewards.js';
 
 export const HORIZON = 'https://api.testnet.minepi.com';
 export const CODE = 'FINPI';
@@ -63,7 +63,7 @@ export async function prepare(d, max, now) {
   if (open) return { ok: true, resumed: true, batch: await batchView(d, open) };
   const n = Math.max(1, Math.min(MAX_BATCH, Number(max) || MAX_BATCH));
   const st = await distributorState();
-  const rows = (await d.prepare("SELECT id, addr, amount FROM rewards WHERE status = 'pending' ORDER BY ts LIMIT ?").bind(n * 4).all()).results || [];
+  const rows = (await d.prepare("SELECT id, addr, amount FROM rewards WHERE status = 'pending' AND ts <= ? ORDER BY ts LIMIT ?").bind(now - RULES.claimDelayMs, n * 4).all()).results || [];
   const pick = [];
   for (const r of rows) {
     if (pick.length >= n) break;
@@ -184,9 +184,18 @@ export async function overview(d) {
   await payoutDb(d);
   const c = (await d.prepare("SELECT status, COUNT(*) AS n, COALESCE(SUM(CAST(amount AS REAL)), 0) AS s FROM rewards GROUP BY status").all()).results || [];
   const b = (await d.prepare('SELECT id, status, total, tx_hash, fee, measured_reserve, err, ts FROM reward_batches ORDER BY ts DESC LIMIT 10').all()).results || [];
-  let nx = []; try { nx = (await d.prepare("SELECT r.id, r.kind, r.username, r.addr, r.amount, r.source_pid, t.amount AS paid, t.status AS pstatus FROM rewards r LEFT JOIN transfers t ON t.pid = r.source_pid WHERE r.status = 'pending' ORDER BY r.ts LIMIT 10").all()).results || [] } catch (e) {}
+  let nx = []; try { nx = (await d.prepare("SELECT r.id, r.kind, r.username, r.addr, r.amount, r.source_pid, t.amount AS paid, t.status AS pstatus FROM rewards r LEFT JOIN transfers t ON t.pid = r.source_pid WHERE r.status = 'pending' AND r.ts <= ? ORDER BY r.ts LIMIT 10").bind(Date.now() - RULES.claimDelayMs).all()).results || [] } catch (e) {}
   const seen = new Set(), next = [];
   for (const x of nx) { if (next.length >= MAX_BATCH || seen.has(x.addr)) continue; seen.add(x.addr); next.push({ id: x.id, kind: x.kind, username: x.username, addr: x.addr ? x.addr.slice(0, 5) + '…' + x.addr.slice(-5) : '', amount: x.amount, payment: x.source_pid, paid: x.paid, payment_status: x.pstatus }); }
   let chain = null; try { chain = await distributorState(); } catch (e) {}
   return { counts: c, batches: b, next, chain, liquidity_reserve: LIQUIDITY_RESERVE };
 }
+
+/* Owner: accounts that receive FinPi payments, with their directory name and merchant verification status. */
+export async function merchants(d) {
+  await payoutDb(d);
+  const base = "SELECT t.to_uid AS uid, u.username, COUNT(*) AS n, COALESCE(SUM(CAST(t.amount AS REAL)), 0) AS s, m.status{X} FROM transfers t LEFT JOIN users u ON u.uid = t.to_uid LEFT JOIN reward_merchants m ON m.uid = t.to_uid{J} WHERE t.status = 'paid' AND t.to_uid IS NOT NULL AND t.to_uid <> '' GROUP BY t.to_uid ORDER BY n DESC LIMIT 50";
+  try { return (await d.prepare(base.replace('{X}', ', x.name AS biz').replace('{J}', ' LEFT JOIN dir x ON x.uid = t.to_uid')).all()).results || []; }
+  catch (e) { return (await d.prepare(base.replace('{X}', '').replace('{J}', '')).all()).results || []; }
+}
+export { setMerchant };

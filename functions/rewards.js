@@ -24,7 +24,7 @@ export async function onRequestPost({ request, env }) {
     const ref = await d.prepare('SELECT referrer_uid, status FROM referrals WHERE referee_uid = ?').bind(u.uid).first();
     let refBy = ''; if (ref) { const x = await d.prepare('SELECT username FROM users WHERE uid = ?').bind(ref.referrer_uid).first(); refBy = x ? x.username : ''; }
     const paid = await d.prepare("SELECT 1 AS x FROM transfers WHERE from_uid = ? AND status = 'paid' LIMIT 1").bind(u.uid).first();
-    return json({ ok: true, totals: t, items, referredBy: refBy, canRefer: !ref && !paid, rules: { perPayment: RULES.perPayment, minPayment: RULES.minPayment, userDaily: RULES.userDaily, referral: RULES.referral } });
+    return json({ ok: true, totals: t, items, referredBy: refBy, canRefer: !ref && !paid, rules: { rate: RULES.rateBps / 100, minPayment: RULES.minPayment, userDaily: RULES.userDaily, referralValue: RULES.referralValue, referralMinPaid: RULES.referralMinPaid, claimDays: RULES.claimDelayMs / 86400000 } });
   }
   return json({ ok: false, error: 'Unknown action' });
 }

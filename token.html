@@ -139,7 +139,7 @@ a{color:var(--brand)}
 
 <div class="card" id="cR">
   <h2><span class="n">4</span>Reward payouts</h2>
-  <p class="note">Pending FINPI rewards from the FinPi testnet app, paid from the user rewards share as claimable balances. At most 3 rewards per batch. The liquidity reserve is checked on the blockchain before every batch.</p>
+  <p class="note">FINPI rewards from the FinPi testnet app: 0.5% of each payment to a verified merchant, payable 7 days after it is earned, paid from the user rewards share as claimable balances. At most 3 rewards per batch. The liquidity reserve is checked on the blockchain before every batch.</p>
   <table id="rOver"></table>
   <div class="row"><button class="alt" id="rLoad">Refresh</button><button id="rPrep" disabled>Prepare batch</button></div>
   <div id="rBox" class="hide">
@@ -147,6 +147,9 @@ a{color:var(--brand)}
     <table id="rTbl"></table>
     <div class="row"><button id="rSign" disabled>Review and sign</button><button class="alt" id="rCheck">Check on blockchain</button><button class="alt" id="rCancel">Cancel batch</button></div>
   </div>
+  <label>Merchants</label>
+  <table id="mTbl"></table>
+  <button class="alt" id="mLoad">Load merchants</button>
 </div>
 
 <div class="card" id="cP">
@@ -162,12 +165,14 @@ a{color:var(--brand)}
 
 <div class="card" id="cX">
   <h2><span class="n">6</span>Share vesting</h2>
-  <p class="note">Locks a share wallet's FINPI on the blockchain in 16 equal quarterly releases over four years, claimable only by that wallet and only from each date. Signed with that share wallet's key from paper.</p>
+  <p class="note">Keeps an operating tranche of a share wallet liquid for business use and locks the rest on the blockchain in 16 equal quarterly releases over four years, claimable only by that wallet and only from each date. Signed with that share wallet's key from paper.</p>
   <label for="xSel">Share</label>
   <select id="xSel" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:14px system-ui"><option value="eco">Ecosystem development · 2,000,000,000</option><option value="mer">Merchant incentives · 1,500,000,000</option><option value="tre">Treasury and development · 1,000,000,000</option></select>
   <label for="xSecIn">Share wallet secret key</label>
   <input id="xSecIn" type="password" autocomplete="off" spellcheck="false" placeholder="S…">
   <button class="alt" id="xLoad">Load</button>
+  <label for="xPct">Operating tranche kept liquid (%)</label>
+  <input id="xPct" type="text" inputmode="decimal" value="10">
   <table id="xTbl"></table>
   <button id="xGo" disabled>Review vesting locks</button>
 </div>
@@ -659,6 +664,19 @@ a{color:var(--brand)}
     $('rCancel').disabled = busy || rBatch.status !== 'prepared';
   }
   $('rLoad').onclick = function () { loadDash().then(rOverview); };
+  async function mLoad() {
+    var t = $('mTbl'); t.innerHTML = '';
+    try {
+      var r = await ownerCall({ a: 'merchants' }); if (!r.ok) return row(t, 'Merchants', r.error || 'Not available', '');
+      if (!r.items.length) return row(t, 'Merchants', 'no accounts have received payments yet', '');
+      r.items.forEach(function (m) {
+        var on = m.status === 'verified', b = el('button', on ? 'Remove' : 'Verify'); b.className = on ? 'alt' : ''; b.style.margin = '0';
+        b.onclick = async function () { b.disabled = true; try { var x = await ownerCall({ a: 'merchant', uid: m.uid, verified: !on, note: m.biz || '' }); log(x.ok ? '@' + (m.username || m.uid) + (on ? ': verification removed' : ': verified merchant') : x.error, x.ok ? 'ok' : 'bad'); } catch (e) { log(e.message, 'bad'); } mLoad(); };
+        row(t, '@' + (m.username || '?') + (m.biz ? ' · ' + m.biz : '') + (on ? ' · verified' : ''), m.n + ' payments received · ' + fmt(m.s) + ' Test-Pi', b);
+      });
+    } catch (e) { row(t, 'Merchants', e.message, ''); }
+  }
+  $('mLoad').onclick = mLoad;
   $('rPrep').onclick = async function () {
     if (busy) return; busy = true; $('rPrep').disabled = true;
     try { await loadDash(); var r = await ownerCall({ a: 'prepare', max: 3 });
@@ -762,13 +780,17 @@ a{color:var(--brand)}
     var t = $('xTbl'); t.innerHTML = ''; if (!xKP) { $('xGo').disabled = true; return; }
     var id = $('xSel').value, a = dash.ac[xKP.publicKey()], l = line(a), bal = l ? Number(l.balance) : 0;
     row(t, 'Wallet', xKP.publicKey(), a ? 'Active' : 'Not found', a ? 'ok' : 'bad');
-    row(t, 'FINPI to lock', null, fmt(bal));
-    xSched = bal > 0 ? xSchedule(bal) : null;
+    var pct = Number($('xPct').value), okPct = isFinite(pct) && pct >= 0 && pct <= 25, keep = okPct ? Math.floor(bal * pct / 100 * 1e7) / 1e7 : 0, lock = Math.round((bal - keep) * 1e7) / 1e7;
+    row(t, 'FINPI in wallet', null, fmt(bal));
+    row(t, 'Operating tranche (stays liquid)', okPct ? pct + '%' : 'enter 0 to 25', fmt(keep), okPct ? '' : 'bad');
+    row(t, 'FINPI to lock', null, fmt(lock));
+    xSched = okPct && lock > 0 ? xSchedule(lock) : null;
     if (xSched) { row(t, 'Releases', '16 every 3 months, first ' + new Date(xSched[0].t * 1000).toUTCString().slice(5, 16) + ', last ' + new Date(xSched[15].t * 1000).toUTCString().slice(5, 16), fmt(xSched[0].amt) + ' each'); }
     var need = 16 * baseReserve + 0.3;
     row(t, 'Test-Pi needed in this wallet', '16 lock reserves + fees; top it up with Pi Wallet Pay if short', fmt(need) + ' (spendable ' + fmt(available(a)) + ')', available(a) >= need ? '' : 'bad');
     $('xGo').disabled = busy || !a || !xSched || available(a) < need;
   }
+  $('xPct').oninput = function () { xPaint(); };
   $('xSel').onchange = function () { xKP = null; $('xTbl').innerHTML = ''; $('xGo').disabled = true; };
   $('xLoad').onclick = async function () {
     var id = $('xSel').value, want = HOLDERS[id];
