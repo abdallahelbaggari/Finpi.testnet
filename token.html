@@ -423,7 +423,7 @@ a{color:var(--brand)}
     ded = kp; $('dBox').classList.remove('hide'); $('dPub').textContent = kp.publicKey();
     $('dSecWrap').classList.toggle('hide', !fresh); if (fresh) $('dSec').textContent = kp.secret();
     $('dWrote').checked = !fresh; $('dGen').disabled = true; $('dUse').disabled = true;
-    log('Dedicated distributor: ' + kp.publicKey()); loadDash();
+    log('Dedicated distributor: ' + kp.publicKey()); loadDash().then(function () { if (typeof rOverview === 'function') rOverview(); });
   }
   $('dGen').onclick = function () { setDed(S.Keypair.random(), true); };
   $('dUse').onclick = function () { $('dOld').classList.remove('hide'); };
@@ -629,10 +629,11 @@ a{color:var(--brand)}
   }
   async function rOverview() {
     try {
-      var o = await api({ a: 'overview' }); var t = $('rOver'); t.innerHTML = '';
+      var o = ded ? await ownerCall({ a: 'overview' }) : await api({ a: 'overview' }); var t = $('rOver'); t.innerHTML = '';
       if (!o.ok) { row(t, 'Rewards', o.error || 'Not available', ''); return; }
       var by = {}; (o.counts || []).forEach(function (c) { by[c.status] = c; });
       ['pending', 'held', 'batched', 'sent', 'claimed', 'removed', 'void'].forEach(function (k) { var c = by[k]; row(t, k[0].toUpperCase() + k.slice(1), null, c ? c.n + ' · ' + fmt(c.s) + ' FINPI' : '0'); });
+      if (!o.owner) row(t, 'Next recipients', 'shown after the dedicated distributor key is loaded', '');
       (o.next || []).forEach(function (x) { row(t, 'Next: @' + (x.username || '?') + ' · ' + x.kind, x.addr + ' · payment ' + (x.payment || '') + ' · ' + (x.paid ? x.paid + ' Test-Pi, ' : '') + (x.payment_status || ''), fmt(x.amount) + ' FINPI'); });
       if (o.chain) { row(t, 'Distributor FINPI (on chain)', null, fmt(o.chain.finpi)); row(t, 'Liquidity reserve protected', null, fmt(o.liquidity_reserve), o.chain.finpi >= o.liquidity_reserve ? 'ok' : 'bad'); row(t, 'Distributor Test-Pi spendable', 'ledger base reserve ' + o.chain.base, fmt(o.chain.spendable)); }
       var open = (o.batches || []).find(function (b) { return b.status === 'prepared' || b.status === 'submitted'; });
