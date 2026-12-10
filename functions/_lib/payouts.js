@@ -3,7 +3,7 @@
    Exactly once: a reward is locked into one batch, the batch's transaction hash is recorded before it is sent,
    and a reward becomes 'sent' only after that exact transaction is found successful on the Pi Testnet blockchain. */
 import { accountToBytes } from './stellar.js';
-import { rewardsDb, RULES, setMerchant } from './rewards.js';
+import { rewardsDb, RULES, setMerchant, reviewLegacy, legacyList } from './rewards.js';
 
 export const HORIZON = 'https://api.testnet.minepi.com';
 export const CODE = 'FINPI';
@@ -59,6 +59,7 @@ export async function distributorState() {
 /* ── 1. prepare: lock up to MAX_BATCH pending rewards into one batch (or return the unfinished batch) ── */
 export async function prepare(d, max, now) {
   await payoutDb(d); now = now || Date.now();
+  await reviewLegacy(d, now);
   const open = await d.prepare("SELECT * FROM reward_batches WHERE status IN ('prepared', 'submitted') ORDER BY ts LIMIT 1").first();
   if (open) return { ok: true, resumed: true, batch: await batchView(d, open) };
   const n = Math.max(1, Math.min(MAX_BATCH, Number(max) || MAX_BATCH));
@@ -180,15 +181,17 @@ export async function syncClaims(d, now) {
   for (const r of rows) { try { if ((await checkClaim(d, r, now)) === 'claimed') n++; } catch (e) { /* network or history unavailable: stays 'sent', checked again later */ } }
   return n;
 }
-export async function overview(d) {
+export async function overview(d, owner) {
   await payoutDb(d);
+  try { await reviewLegacy(d, Date.now()); } catch (e) {}
+  const legacy = owner ? await legacyList(d) : [];
   const c = (await d.prepare("SELECT status, COUNT(*) AS n, COALESCE(SUM(CAST(amount AS REAL)), 0) AS s FROM rewards GROUP BY status").all()).results || [];
   const b = (await d.prepare('SELECT id, status, total, tx_hash, fee, measured_reserve, err, ts FROM reward_batches ORDER BY ts DESC LIMIT 10').all()).results || [];
   let nx = []; try { nx = (await d.prepare("SELECT r.id, r.kind, r.username, r.addr, r.amount, r.source_pid, t.amount AS paid, t.status AS pstatus FROM rewards r LEFT JOIN transfers t ON t.pid = r.source_pid WHERE r.status = 'pending' AND r.ts <= ? ORDER BY r.ts LIMIT 10").bind(Date.now() - RULES.claimDelayMs).all()).results || [] } catch (e) {}
   const seen = new Set(), next = [];
   for (const x of nx) { if (next.length >= MAX_BATCH || seen.has(x.addr)) continue; seen.add(x.addr); next.push({ id: x.id, kind: x.kind, username: x.username, addr: x.addr ? x.addr.slice(0, 5) + '…' + x.addr.slice(-5) : '', amount: x.amount, payment: x.source_pid, paid: x.paid, payment_status: x.pstatus }); }
   let chain = null; try { chain = await distributorState(); } catch (e) {}
-  return { counts: c, batches: b, next, chain, liquidity_reserve: LIQUIDITY_RESERVE };
+  return { counts: c, batches: b, next, chain, liquidity_reserve: LIQUIDITY_RESERVE, legacy };
 }
 
 /* Owner: accounts that receive FinPi payments, with their directory name and merchant verification status. */

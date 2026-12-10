@@ -640,6 +640,11 @@ a{color:var(--brand)}
       var by = {}; (o.counts || []).forEach(function (c) { by[c.status] = c; });
       ['pending', 'held', 'batched', 'sent', 'claimed', 'removed', 'void'].forEach(function (k) { var c = by[k]; row(t, k[0].toUpperCase() + k.slice(1), null, c ? c.n + ' · ' + fmt(c.s) + ' FINPI' : '0'); });
       if (!o.owner) row(t, 'Next recipients', 'shown after the dedicated distributor key is loaded', '');
+      var lk = (o.legacy || []).filter(function (x) { return x.result === 'kept'; }), lc = (o.legacy || []).filter(function (x) { return x.result === 'cancelled'; });
+      if (o.legacy && o.legacy.length) {
+        row(t, 'Earlier-rules rewards', 'reviewed automatically: kept at original amount unless a safety check failed', lk.length + ' kept · ' + lc.length + ' cancelled');
+        o.legacy.forEach(function (x) { row(t, '@' + (x.username || '?') + ' · ' + x.kind + ' · ' + (x.result === 'kept' ? 'kept' : 'cancelled'), x.id + (x.why ? ' · ' + x.why : '') + (x.status ? ' · now ' + x.status : ''), fmt(x.amount) + ' FINPI', x.result === 'kept' ? 'ok' : 'bad'); });
+      }
       (o.next || []).forEach(function (x) { row(t, 'Next: @' + (x.username || '?') + ' · ' + x.kind, x.addr + ' · payment ' + (x.payment || '') + ' · ' + (x.paid ? x.paid + ' Test-Pi, ' : '') + (x.payment_status || ''), fmt(x.amount) + ' FINPI'); });
       if (o.chain) { row(t, 'Distributor FINPI (on chain)', null, fmt(o.chain.finpi)); row(t, 'Liquidity reserve protected', null, fmt(o.liquidity_reserve), o.chain.finpi >= o.liquidity_reserve ? 'ok' : 'bad'); row(t, 'Distributor Test-Pi spendable', 'ledger base reserve ' + o.chain.base, fmt(o.chain.spendable)); }
       var open = (o.batches || []).find(function (b) { return b.status === 'prepared' || b.status === 'submitted'; });

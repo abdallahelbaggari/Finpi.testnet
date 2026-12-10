@@ -194,3 +194,41 @@ export async function setMerchant(d, uid, verified, note, now) {
   await rewardsDb(d);
   await d.prepare('INSERT INTO reward_merchants (uid, status, note, ts) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET status = excluded.status, note = excluded.note, ts = excluded.ts').bind(String(uid), verified ? 'verified' : 'removed', String(note || '').slice(0, 80), now || Date.now()).run();
 }
+
+/* Rewards recorded under the earlier rules (before the new rules went live) are honoured at their original amount,
+   unless they fail a safety check. Runs automatically and once per reward; results are kept in reward_legacy. */
+export const LEGACY_CUTOVER = Date.UTC(2026, 11, 7, 5, 9, 37);
+async function legacyWhy(d, r) {
+  const t = r.source_pid ? await d.prepare('SELECT * FROM transfers WHERE pid = ?').bind(r.source_pid).first() : null;
+  if (!t || t.status !== 'paid') return 'payment not completed or refunded';
+  if (!t.to_uid || t.from_uid === t.to_uid) return 'payment to yourself';
+  const a = await userAddr(d, t.from_uid), b = await userAddr(d, t.to_uid);
+  if (a && b && a === b) return 'same wallet on both sides';
+  const W = RULES.ringWindowMs, lo = Number(t.ts) - W, hi = Number(t.ts) + W, A = t.from_uid, B = t.to_uid;
+  const one = await d.prepare("SELECT 1 AS x FROM transfers WHERE status = 'paid' AND from_uid = ? AND to_uid = ? AND ts BETWEEN ? AND ? LIMIT 1").bind(B, A, lo, hi).first();
+  if (one) return 'circular payments';
+  const two = await d.prepare("SELECT 1 AS x FROM transfers x JOIN transfers y ON y.from_uid = x.to_uid WHERE x.status = 'paid' AND y.status = 'paid' AND x.from_uid = ? AND y.to_uid = ? AND x.to_uid <> ? AND x.to_uid <> ? AND x.ts BETWEEN ? AND ? AND y.ts BETWEEN ? AND ? LIMIT 1").bind(B, A, A, B, lo, hi, lo, hi).first();
+  if (two) return 'circular payments';
+  if (r.kind === 'referral') {
+    const src = await d.prepare("SELECT status FROM rewards WHERE id = ?").bind('pay:' + r.source_pid).first();
+    if (src && src.status === 'void') return 'qualifying payment reward cancelled';
+  }
+  return '';
+}
+export async function reviewLegacy(d, now) {
+  await rewardsDb(d);
+  await d.exec('CREATE TABLE IF NOT EXISTS reward_legacy (id TEXT PRIMARY KEY, kind TEXT, username TEXT, amount TEXT, result TEXT, why TEXT, ts INTEGER)');
+  const rows = (await d.prepare("SELECT r.* FROM rewards r LEFT JOIN reward_legacy l ON l.id = r.id WHERE l.id IS NULL AND r.ts < ? AND r.status IN ('held', 'pending') ORDER BY CASE r.kind WHEN 'payment' THEN 0 ELSE 1 END, r.ts LIMIT 200").bind(LEGACY_CUTOVER).all()).results || [];
+  let kept = 0, cancelled = 0;
+  for (const r of rows) {
+    const why = await legacyWhy(d, r);
+    if (why) { await d.prepare("UPDATE rewards SET status = 'void', reason = ? WHERE id = ? AND status IN ('held', 'pending')").bind('earlier rules: ' + why, r.id).run(); cancelled++; }
+    else kept++;
+    await d.prepare('INSERT OR IGNORE INTO reward_legacy (id, kind, username, amount, result, why, ts) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(r.id, r.kind, r.username || '', String(r.amount), why ? 'cancelled' : 'kept', why, now || Date.now()).run();
+  }
+  return { reviewed: rows.length, kept, cancelled };
+}
+export async function legacyList(d) {
+  await d.exec('CREATE TABLE IF NOT EXISTS reward_legacy (id TEXT PRIMARY KEY, kind TEXT, username TEXT, amount TEXT, result TEXT, why TEXT, ts INTEGER)');
+  return (await d.prepare('SELECT l.id, l.kind, l.username, l.amount, l.result, l.why, r.status FROM reward_legacy l LEFT JOIN rewards r ON r.id = l.id ORDER BY l.result, l.id LIMIT 100').all()).results || [];
+}

@@ -17,7 +17,7 @@ export async function onRequestPost({ request, env }) {
     if (b.a === 'verify') { const r = await verify(d, b.batch); try { await syncClaims(d); } catch (e) {} return json(r); }
     if (b.a === 'overview') {
       try { await syncClaims(d); } catch (e) {}
-      const o = await overview(d), owner = b.nonce && b.sig ? await ownerOk(d, b.nonce, b.sig) : false;
+      const owner = b.nonce && b.sig ? await ownerOk(d, b.nonce, b.sig) : false, o = await overview(d, owner);
       if (!owner) delete o.next;   // recipient details only for the owner
       return json({ ok: true, ...o, owner, max: MAX_BATCH });
     }
