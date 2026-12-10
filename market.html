@@ -152,7 +152,8 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
     chg('c24', pct(price, p24 || p0)); chg('c7', pct(price, p7 || p0)); chg('c0', pct(price, p0));
     chart();
 
-    var A = S.A, total = A ? Number(A.amount || 0) + Number(A.claimable_balances_amount || 0) + Number(A.liquidity_pools_amount || 0) : SUPPLY;
+    var A = S.A, held = A ? Number(A.balances && A.balances.authorized != null ? Number(A.balances.authorized) + Number(A.balances.authorized_to_maintain_liabilities || 0) + Number(A.balances.unauthorized || 0) : A.amount || 0) : 0;
+    var total = A ? held + Number(A.claimable_balances_amount || 0) + Number(A.liquidity_pools_amount || 0) + Number(A.contracts_amount || 0) : SUPPLY;
     var locked = A ? Number(A.claimable_balances_amount || 0) : 0, circ = Math.max(0, total - S.proj - locked);
     var trades = h.filter(function (p) { return p.kind === 'buy' || p.kind === 'sell'; });
     var d1 = trades.filter(function (p) { return p.t > now - DAY; }), d7 = trades.filter(function (p) { return p.t > now - 7 * DAY; });
