@@ -1,8 +1,14 @@
+[DOCUMENTATION]
+ORG_NAME="ELBAGGARI INVESTMENT LIMITED"
+ORG_URL="https://finpi-testnet.pages.dev"
+ORG_LOGO="https://finpi-testnet.pages.dev/assets/finpi-token.png"
+ORG_DESCRIPTION="Issuer of the FinPi (FINPI) token."
+
 [[CURRENCIES]]
 code="FINPI"
 issuer="GCHPVBHZBKHOXOWHKFNTPEPIION63J7PRQLO4CKSSDUW7NPDZGVSJ2K4"
 name="FinPi"
-desc="FinPi (FINPI) is a proposed utility and rewards token for the FinPi ecosystem."
+desc="FinPi (FINPI) is the utility token of the FinPi ecosystem, used for payments, merchant rewards, swaps, liquidity pools and trading on the Pi DEX."
 image="https://finpi-testnet.pages.dev/assets/finpi-token.png"
 fixed_number=10000000000
 max_number=10000000000
