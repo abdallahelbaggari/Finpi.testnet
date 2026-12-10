@@ -678,7 +678,7 @@ a{color:var(--brand)}
       r.items.forEach(function (m) {
         var on = m.status === 'verified', b = el('button', on ? 'Remove' : 'Verify'); b.className = on ? 'alt' : ''; b.style.margin = '0';
         b.onclick = async function () { b.disabled = true; try { var x = await ownerCall({ a: 'merchant', uid: m.uid, verified: !on, note: m.biz || '' }); log(x.ok ? '@' + (m.username || m.uid) + (on ? ': verification removed' : ': verified merchant') : x.error, x.ok ? 'ok' : 'bad'); } catch (e) { log(e.message, 'bad'); } mLoad(); };
-        row(t, '@' + (m.username || '?') + (m.biz ? ' · ' + m.biz : '') + (on ? ' · verified' : ''), m.n + ' payments received · ' + fmt(m.s) + ' Test-Pi', b);
+        row(t, '@' + (m.username || '?') + (m.biz ? ' · ' + m.biz : '') + (on ? ' · verified' : ''), (m.biz ? 'directory listing' + (m.hidden ? ' (hidden after reports)' : '') + ' · ' : '') + m.n + ' payments received · ' + fmt(m.s) + ' Test-Pi', b);
       });
     } catch (e) { row(t, 'Merchants', e.message, ''); }
   }

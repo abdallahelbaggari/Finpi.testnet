@@ -194,11 +194,14 @@ export async function overview(d, owner) {
   return { counts: c, batches: b, next, chain, liquidity_reserve: LIQUIDITY_RESERVE, legacy };
 }
 
-/* Owner: accounts that receive FinPi payments, with their directory name and merchant verification status. */
+/* Owner: merchants to verify: businesses listed in the FinPi directory and accounts that receive FinPi payments. */
 export async function merchants(d) {
   await payoutDb(d);
-  const base = "SELECT t.to_uid AS uid, u.username, COUNT(*) AS n, COALESCE(SUM(CAST(t.amount AS REAL)), 0) AS s, m.status{X} FROM transfers t LEFT JOIN users u ON u.uid = t.to_uid LEFT JOIN reward_merchants m ON m.uid = t.to_uid{J} WHERE t.status = 'paid' AND t.to_uid IS NOT NULL AND t.to_uid <> '' GROUP BY t.to_uid ORDER BY n DESC LIMIT 50";
-  try { return (await d.prepare(base.replace('{X}', ', x.name AS biz').replace('{J}', ' LEFT JOIN dir x ON x.uid = t.to_uid')).all()).results || []; }
-  catch (e) { return (await d.prepare(base.replace('{X}', '').replace('{J}', '')).all()).results || []; }
+  const paid = "SELECT to_uid AS uid, COUNT(*) AS n, COALESCE(SUM(CAST(amount AS REAL)), 0) AS s FROM transfers WHERE status = 'paid' AND to_uid IS NOT NULL AND to_uid <> '' GROUP BY to_uid";
+  try {
+    return (await d.prepare('WITH p AS (' + paid + '), ids AS (SELECT uid FROM p UNION SELECT uid FROM dir WHERE uid IS NOT NULL) SELECT ids.uid AS uid, u.username, COALESCE(p.n, 0) AS n, COALESCE(p.s, 0) AS s, m.status, x.name AS biz, x.hidden AS hidden FROM ids LEFT JOIN p ON p.uid = ids.uid LEFT JOIN users u ON u.uid = ids.uid LEFT JOIN reward_merchants m ON m.uid = ids.uid LEFT JOIN dir x ON x.uid = ids.uid ORDER BY CASE WHEN m.status = \'verified\' THEN 0 ELSE 1 END, (x.uid IS NULL), n DESC LIMIT 100').all()).results || [];
+  } catch (e) {
+    return (await d.prepare('WITH p AS (' + paid + ') SELECT p.uid, u.username, p.n, p.s, m.status FROM p LEFT JOIN users u ON u.uid = p.uid LEFT JOIN reward_merchants m ON m.uid = p.uid ORDER BY p.n DESC LIMIT 100').all()).results || [];
+  }
 }
 export { setMerchant };
