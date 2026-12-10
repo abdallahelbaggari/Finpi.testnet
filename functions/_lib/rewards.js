@@ -5,7 +5,7 @@
 
 export const RULES = {
   rateBps: 50,             // reward = 0.5% of the payment's value, paid in FINPI
-  refPrice: 0.01,          // Test-Pi per FINPI when no FINPI/Test-Pi pool exists yet
+  refPrice: 0.01,          // Test-Pi per FINPI: opening price, and the floor used for rewards (selling FINPI into the pool cannot inflate rewards)
   merchantOnly: true,      // only payments to owner-verified merchants earn
   minPayment: 0.1,         // Test-Pi, smallest eligible payment
   userDaily: 5,            // payment rewards per user per UTC day
@@ -17,7 +17,7 @@ export const RULES = {
   ringWindowMs: 7 * 86400000, // no reward when money returns to the payer within 7 days (directly or through one other account)
   claimDelayMs: 7 * 86400000, // rewards become payable 7 days after they are earned, so abuse can be voided first
   poolCapPct: 1,           // all rewards together per UTC day: at most 1% of the FINPI in the pool
-  dailyCapFallback: 100000, // FINPI per UTC day while no pool exists
+  dailyCapFallback: 1000,  // FINPI per UTC day when the pool cannot be read
   yearBudget: 400000000,   // FINPI, hard maximum per programme year (10% of the 4,000,000,000 user rewards share)
   yearStart: Date.UTC(2026, 11, 1)  // programme year 1 starts 1 December 2026 (UTC)
 };
@@ -32,7 +32,7 @@ export const MARKET = {
   },
   async get() { if (Date.now() - this.at < this.ttl) return this.val; try { this.val = await this.read(); } catch (e) { this.val = null; } this.at = Date.now(); return this.val; }
 };
-async function market() { const m = await MARKET.get(); return { price: m ? m.price : RULES.refPrice, cap: m ? m.poolFinpi * RULES.poolCapPct / 100 : RULES.dailyCapFallback }; }
+async function market() { const m = await MARKET.get(); return { price: m ? Math.max(m.price, RULES.refPrice) : RULES.refPrice, cap: m ? m.poolFinpi * RULES.poolCapPct / 100 : RULES.dailyCapFallback }; }
 export async function rewardFor(value) { const m = await market(); return { amount: Math.floor(Number(value) * RULES.rateBps / 10000 / m.price * 1e7) / 1e7, price: m.price }; }
 const ACTIVE = "status IN ('held', 'pending', 'batched', 'sent', 'claimed', 'removed')";   // counts toward limits and budgets; 'void' does not
 const G_RE = /^G[A-Z2-7]{55}$/;
