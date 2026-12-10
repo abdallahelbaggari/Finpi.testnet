@@ -1218,32 +1218,33 @@
     var DCAT = [['food', 'Food & drink'], ['grocery', 'Groceries'], ['fashion', 'Fashion'], ['electronics', 'Electronics'], ['services', 'Services'], ['transport', 'Transport'], ['beauty', 'Health & beauty'], ['education', 'Education'], ['travel', 'Travel & stays'], ['online', 'Online shop'], ['other', 'Other']];
     function dcatName(k) { var x = DCAT.filter(function (c) { return c[0] === k; })[0]; return x ? x[1] : 'Other'; }
     function dirSheet(q0, cat0) {
-      var q = q0 || '', cat = cat0 || '', page = 0, items = [];
+      var q = q0 || '', cat = cat0 || '', vOnly = false, page = 0, items = [];
       var w = sheet('Merchant directory', '<div class="bz-search">' + ic('search') + '<input class="in" id="dr-q" placeholder="Search name, city or country" value="' + esc(q) + '"></div>' +
-        '<div class="chips dr-cat"><button type="button" class="chip' + (cat ? '' : ' on') + '" data-dc="">All</button>' + DCAT.map(function (c) { return '<button type="button" class="chip' + (cat === c[0] ? ' on' : '') + '" data-dc="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="chips dr-cat"><button type="button" class="chip" data-dv="1">' + ic('check', 'width:14px;height:14px;vertical-align:-2px') + ' Verified</button><button type="button" class="chip' + (cat ? '' : ' on') + '" data-dc="">All</button>' + DCAT.map(function (c) { return '<button type="button" class="chip' + (cat === c[0] ? ' on' : '') + '" data-dc="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' +
         '<div class="list" id="dr-l"><div class="empty">' + ic('store') + '<div>Loading businesses…</div></div></div><button type="button" class="btn soft" id="dr-more" hidden>Show more</button>' +
         '<button type="button" class="btn" data-x="mine">' + ic('store') + 'List my business</button>');
-      function card(m) { var ini = esc((m.name || '?').trim().slice(0, 1).toUpperCase()); return '<button type="button" class="li dr-li" data-dm="' + esc(m.id) + '"><span class="dr-lg">' + (m.logo ? '<img alt="" src="' + esc(m.logo) + '">' : ini) + '</span><span class="grow"><b>' + esc(m.name) + '</b><small>' + esc(dcatName(m.cat)) + ' · ' + esc(m.city) + ', ' + esc(m.country) + '</small></span><span class="go">' + ic('chev') + '</span></button>'; }
+      function card(m) { var ini = esc((m.name || '?').trim().slice(0, 1).toUpperCase()); return '<button type="button" class="li dr-li" data-dm="' + esc(m.id) + '"><span class="dr-lg">' + (m.logo ? '<img alt="" src="' + esc(m.logo) + '">' : ini) + '</span><span class="grow"><b>' + esc(m.name) + (m.verified ? ' <span class="vtick" title="Verified merchant">' + ic('check') + '</span>' : '') + '</b><small>' + esc(dcatName(m.cat)) + ' · ' + esc(m.city) + ', ' + esc(m.country) + '</small></span><span class="go">' + ic('chev') + '</span></button>'; }
       function load(reset) {
         if (reset) { page = 0; items = []; }
-        K.api('/directory?q=' + encodeURIComponent(q) + '&cat=' + cat + '&page=' + page).then(function (d) {
+        K.api('/directory?q=' + encodeURIComponent(q) + '&cat=' + cat + (vOnly ? '&v=1' : '') + '&page=' + page).then(function (d) {
           if (!document.body.contains(w)) return;
           if (!d || !d.ok) { $('#dr-l', w).innerHTML = '<div class="empty">' + ic('warn') + '<div>' + esc((d && d.error) || 'Could not load the directory.') + '</div></div>'; return; }
           items = items.concat(d.items || []);
-          $('#dr-l', w).innerHTML = items.length ? items.map(card).join('') : '<div class="empty">' + ic('store') + '<div>' + (q || cat ? 'No businesses found.' : 'No businesses listed yet. Be the first.') + '</div></div>';
+          $('#dr-l', w).innerHTML = items.length ? items.map(card).join('') : '<div class="empty">' + ic('store') + '<div>' + (q || cat || vOnly ? 'No businesses found.' : 'No businesses listed yet. Be the first.') + '</div></div>';
           $('#dr-more', w).hidden = !d.more;
           $$('[data-dm]', w).forEach(function (b) { b.onclick = function () { dirView(items.filter(function (m) { return m.id === b.dataset.dm; })[0]); }; });
         }).catch(function () { $('#dr-l', w).innerHTML = '<div class="empty">' + ic('warn') + '<div>No connection. Try again.</div></div>'; });
       }
       var tm = null; $('#dr-q', w).oninput = function () { clearTimeout(tm); var v = this.value.trim(); tm = setTimeout(function () { q = v; load(true); }, 350); };
       $$('[data-dc]', w).forEach(function (b) { b.onclick = function () { cat = b.dataset.dc; $$('[data-dc]', w).forEach(function (x) { x.classList.toggle('on', x === b); }); load(true); }; });
+      $('[data-dv]', w).onclick = function () { vOnly = !vOnly; this.classList.toggle('on', vOnly); load(true); };
       $('#dr-more', w).onclick = function () { page++; load(false); };
       $('[data-x="mine"]', w).onclick = dirEdit;
       load(true);
     }
     function dirView(m) {
       if (!m) return; var to = m.target;
-      var w = sheet(m.name, '<div class="dr-hero"><span class="dr-lg big">' + (m.logo ? '<img alt="" src="' + esc(m.logo) + '">' : esc(m.name.slice(0, 1).toUpperCase())) + '</span><b>' + esc(m.name) + '</b><small>' + esc(dcatName(m.cat)) + ' · ' + esc(m.city) + ', ' + esc(m.country) + '</small></div>' +
+      var w = sheet(m.name, '<div class="dr-hero"><span class="dr-lg big">' + (m.logo ? '<img alt="" src="' + esc(m.logo) + '">' : esc(m.name.slice(0, 1).toUpperCase())) + '</span><b>' + esc(m.name) + '</b><small>' + esc(dcatName(m.cat)) + ' · ' + esc(m.city) + ', ' + esc(m.country) + '</small>' + (m.verified ? '<span class="vbadge">' + ic('check') + 'Verified merchant</span>' : '') + '</div>' +
         (m.about ? '<p class="dr-about">' + esc(m.about) + '</p>' : '') +
         '<div class="sum"><div><span>Pay to</span><b class="t num">' + esc(K.isG(to) ? K.short(to) : '@' + to) + '</b></div><div><span>Listed</span><b class="t">' + dstr(m.ts) + '</b></div></div>' +
         '<button type="button" class="btn" data-x="pay">' + ic('send') + 'Pay ' + esc(m.name) + '</button>' +
@@ -1277,6 +1278,7 @@
         $('#de-n', w).value = cur.name; $('#de-ci', w).value = cur.city; $('#de-co', w).value = cur.country; $('#de-a', w).value = cur.about || ''; cat = cur.cat; $$('[data-ec]', w).forEach(function (y) { y.classList.toggle('on', y.dataset.ec === cat); });
         if (K.isG(cur.target)) { tg = 'addr'; $$('[data-et]', w).forEach(function (y) { y.classList.toggle('on', y.dataset.et === 'addr'); }); }
         $('#de-go', w).lastChild.textContent = 'Update listing'; $('#de-rm', w).hidden = false;
+        if (cur.verified) $('.sh-sub', w).insertAdjacentHTML('afterend', '<div style="margin:-4px 0 10px">' + '<span class="vbadge">' + ic('check') + 'Verified merchant</span>' + '</div>');
       }).catch(function () {});
       $('#de-go', w).onclick = function () {
         var bt = this, L = { name: $('#de-n', w).value.trim(), cat: cat, city: $('#de-ci', w).value.trim(), country: $('#de-co', w).value.trim(), about: $('#de-a', w).value.trim(), target: tg === 'addr' ? get('addr', '') : K.me() };

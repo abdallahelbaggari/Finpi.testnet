@@ -658,8 +658,8 @@
           if (kind !== 'user' || u.value.trim().replace(/^@/, '') !== name) return;
           if (!d.ok) { h.innerHTML = '<span class="bad">' + esc(d.error || 'Could not check right now.') + '</span>'; return; }
           if (d.exists && d.username.toLowerCase() === me().toLowerCase()) { h.innerHTML = '<span class="bad">That is you.</span>'; return; }
-          if (d.exists && !S.cfg.enabled) { if (/^G[A-Z2-7]{55}$/.test(d.addr || '')) { ok = d.addr; okName = d.username; h.innerHTML = '<span class="ok">✓ @' + esc(d.username) + ' · ' + esc(short(d.addr)) + '</span>'; } else h.innerHTML = '<span class="bad">@' + esc(d.username) + ' has not added a wallet address yet.</span>'; return; }
-          if (d.exists) { ok = d.username; h.innerHTML = '<span class="ok">✓ @' + esc(d.username) + ' is on FinPi</span>'; }
+          if (d.exists && !S.cfg.enabled) { if (/^G[A-Z2-7]{55}$/.test(d.addr || '')) { ok = d.addr; okName = d.username; h.innerHTML = '<span class="ok">✓ @' + esc(d.username) + ' · ' + esc(short(d.addr)) + '</span>' + (d.merchant ? ' <span class="vbadge sm">' + ic('check') + 'Verified merchant</span>' : ''); } else h.innerHTML = '<span class="bad">@' + esc(d.username) + ' has not added a wallet address yet.</span>'; return; }
+          if (d.exists) { ok = d.username; h.innerHTML = '<span class="ok">✓ @' + esc(d.username) + ' is on FinPi</span>' + (d.merchant ? ' <span class="vbadge sm">' + ic('check') + 'Verified merchant</span>' : ''); }
           else h.innerHTML = '<span class="bad">@' + esc(name) + ' has not used FinPi yet.' + (addrOn ? ' You can send to their wallet address instead.' : ' They need to sign in to FinPi once to receive by @username.') + '</span>';
         }).catch(function () { h.textContent = 'No connection. Try again.'; });
       }, 400);

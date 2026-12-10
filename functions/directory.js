@@ -20,7 +20,9 @@ async function ddb(env) {
 }
 const clip = (v, n) => String(v == null ? '' : v).replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 function newId() { const A = 'abcdefghjkmnpqrstuvwxyz23456789', u = crypto.getRandomValues(new Uint8Array(10)); let c = ''; for (const b of u) c += A[b % 31]; return c; }
-const pub = (r) => ({ id: r.id, name: r.name, cat: r.cat, city: r.city, country: r.country, about: r.about, target: r.target, logo: r.logo || '', ts: r.ts });
+const pub = (r) => ({ id: r.id, name: r.name, cat: r.cat, city: r.city, country: r.country, about: r.about, target: r.target, logo: r.logo || '', ts: r.ts, verified: r.vf === 'verified' });
+const VJ = "SELECT dir.*, m.status AS vf FROM dir LEFT JOIN reward_merchants m ON m.uid = dir.uid";
+async function hasMerchants(d) { try { await d.prepare('SELECT 1 FROM reward_merchants LIMIT 1').first(); return true; } catch (e) { return false; } }
 
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: H }); }
 export async function onRequestGet({ request, env }) {
@@ -28,10 +30,12 @@ export async function onRequestGet({ request, env }) {
     const d = await ddb(env); if (!d) return json({ ok: true, items: [] });
     if (!(await rateOk(env, request, 'dirg', 1200))) return json({ ok: false, error: 'Too many requests. Try again in a few minutes.' });
     const u = new URL(request.url), q = clip(u.searchParams.get('q'), 40).toLowerCase(), cat = CATS.includes(u.searchParams.get('cat')) ? u.searchParams.get('cat') : '', page = Math.max(0, Math.min(50, Number(u.searchParams.get('page')) || 0));
-    let sql = 'SELECT * FROM dir WHERE hidden = 0', args = [];
-    if (cat) { sql += ' AND cat = ?'; args.push(cat); }
-    if (q) { sql += ' AND (lower(name) LIKE ? OR lower(city) LIKE ? OR lower(country) LIKE ? OR lower(about) LIKE ?)'; const l = '%' + q.replace(/[%_]/g, '') + '%'; args.push(l, l, l, l); }
-    sql += ' ORDER BY ts DESC LIMIT ? OFFSET ?'; args.push(PAGE + 1, page * PAGE);
+    const mj = await hasMerchants(d), vOnly = u.searchParams.get('v') === '1' && mj;
+    let sql = (mj ? VJ : 'SELECT * FROM dir') + ' WHERE hidden = 0', args = [];
+    if (vOnly) sql += " AND m.status = 'verified'";
+    if (cat) { sql += ' AND dir.cat = ?'; args.push(cat); }
+    if (q) { sql += ' AND (lower(dir.name) LIKE ? OR lower(dir.city) LIKE ? OR lower(dir.country) LIKE ? OR lower(dir.about) LIKE ?)'; const l = '%' + q.replace(/[%_]/g, '') + '%'; args.push(l, l, l, l); }
+    sql += ' ORDER BY dir.ts DESC LIMIT ? OFFSET ?'; args.push(PAGE + 1, page * PAGE);
     const rs = await d.prepare(sql).bind(...args).all(), L = rs.results || [];
     return json({ ok: true, items: L.slice(0, PAGE).map(pub), more: L.length > PAGE });
   } catch (e) { return json({ ok: false, error: 'The directory is not available right now.' }); }
@@ -42,7 +46,7 @@ export async function onRequestPost({ request, env }) {
     const d = await ddb(env); if (!d) return json({ ok: false, error: 'The directory is not available right now' });
     if (!(await rateOk(env, request, 'dirp', 120, b.accessToken))) return json({ ok: false, error: 'Too many requests. Try again later.' });
     const u = await me(b.accessToken); if (!u) return json({ ok: false, auth: true, error: 'Sign in with Pi again' });
-    if (b.a === 'mine') { const r = await d.prepare('SELECT * FROM dir WHERE uid = ?').bind(u.uid).first(); return json({ ok: true, item: r ? { ...pub(r), hidden: !!r.hidden } : null }); }
+    if (b.a === 'mine') { const r = await d.prepare((await hasMerchants(d) ? VJ : 'SELECT * FROM dir') + ' WHERE dir.uid = ?').bind(u.uid).first(); return json({ ok: true, item: r ? { ...pub(r), hidden: !!r.hidden } : null }); }
     if (b.a === 'off') { await d.prepare('DELETE FROM dir WHERE uid = ?').bind(u.uid).run(); return json({ ok: true }); }
     if (b.a === 'report') {
       const id = clip(b.id, 20), r = await d.prepare('SELECT uid FROM dir WHERE id = ?').bind(id).first(); if (!r) return json({ ok: false, error: 'Listing not found' });

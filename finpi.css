@@ -1046,3 +1046,7 @@ html.dk .fav-a{border-color:var(--card)}
 .list.set .li[data-act=tour] small,.list.set .li[data-act=security] small,.list.set .li[data-act=repair] small,.list.set .li[data-act=supporter] small,.list.set .li[data-act=help] small,.list.set .li[data-act=install] small{display:none}
 .list.set .li[data-act]{min-height:56px}
 [dir=rtl] .list.set .li[data-act] .grow small{text-align:left}
+
+.vbadge{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:4px 10px;border-radius:999px;background:#E8F6EE;color:#0F8A4B;font-size:12px;font-weight:700}.vbadge .ic{width:14px;height:14px}.vbadge.sm{margin-top:0;padding:2px 8px;font-size:11.5px}
+.vtick{display:inline-flex;vertical-align:-2px;color:#0F8A4B}.vtick .ic{width:15px;height:15px}
+html.dk .vbadge{background:rgba(15,138,75,.18);color:#5FD39A}html.dk .vtick{color:#5FD39A}
