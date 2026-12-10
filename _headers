@@ -31,3 +31,7 @@
   Content-Type: text/plain; charset=utf-8
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache
+
+/market.html
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow

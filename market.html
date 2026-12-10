@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.testnet.minepi.com; base-uri 'none'; form-action 'none'">
+<title>FINPI Market · Testnet</title>
+<link rel="icon" href="/icons/favicon-32.png">
+<style>
+:root{--bg:#F4F6FB;--card:#fff;--ink:#0E1A33;--mute:#5B6680;--line:#E2E7F1;--brand:#0B33B8;--ok:#0F8A4B;--bad:#C2362B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--brand);color:#fff;padding:18px 16px;display:flex;align-items:center;gap:12px}
+header img{width:40px;height:40px;border-radius:50%;background:#fff}
+header b{font-size:18px;display:block}header small{opacity:.85}
+main{max-width:620px;margin:0 auto;padding:16px 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.big{font-size:30px;font-weight:700;letter-spacing:-.5px}
+.sub{color:var(--mute);font-size:14px}
+.chg{display:flex;gap:16px;margin-top:8px;font-size:14px;flex-wrap:wrap}
+.chg b{font-weight:700}
+.up{color:var(--ok)}.down{color:var(--bad)}.flat{color:var(--mute)}
+.tabs{display:flex;gap:6px;margin:4px 0 10px}
+.tabs button{flex:1;border:1px solid var(--line);background:#fff;color:var(--mute);border-radius:9px;padding:7px 0;font:600 13px system-ui,sans-serif;cursor:pointer}
+.tabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+svg{display:block;width:100%;height:auto}
+.axis{font:21px system-ui,sans-serif;fill:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-weight:600}
+td small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+tr:last-child td{border-bottom:0}
+td.full{text-align:left;font-weight:400}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:15px system-ui,sans-serif;background:#fff;color:var(--ink)}
+.mono{font:12px ui-monospace,Menlo,Consolas,monospace;word-break:break-all;color:var(--mute)}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);margin-top:4px}
+.foot button{border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:9px;padding:6px 12px;font:600 13px system-ui,sans-serif;cursor:pointer}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+</style>
+</head>
+<body>
+<header><img src="/icons/logo-256.png" alt=""><div><b>FINPI Market</b><small>FinPi Token · Pi Testnet</small></div></header>
+<main>
+
+<div class="card">
+  <div class="sub">Price</div>
+  <div class="big" id="price">—</div>
+  <div class="sub" id="price2">—</div>
+  <div class="chg"><span>24h <b id="c24">—</b></span><span>7d <b id="c7">—</b></span><span>Since opening <b id="c0">—</b></span></div>
+  <div class="foot"><span id="upd">Loading…</span><button type="button" id="refresh">Refresh</button></div>
+</div>
+
+<div class="card">
+  <h2>Price chart</h2>
+  <div class="tabs"><button type="button" data-r="1">24H</button><button type="button" data-r="7" class="on">7D</button><button type="button" data-r="30">30D</button><button type="button" data-r="0">All</button></div>
+  <div id="chart"><div class="empty">Loading…</div></div>
+</div>
+
+<div class="card">
+  <h2>Market</h2>
+  <table id="mkt"></table>
+</div>
+
+<div class="card">
+  <h2>Liquidity pool</h2>
+  <table id="pool"></table>
+</div>
+
+<div class="card">
+  <h2>Trade estimate</h2>
+  <label for="buyIn">Buy FINPI with Test-Pi</label>
+  <input id="buyIn" type="text" inputmode="decimal" placeholder="Test-Pi">
+  <table id="buyOut"></table>
+  <label for="sellIn">Sell FINPI for Test-Pi</label>
+  <input id="sellIn" type="text" inputmode="decimal" placeholder="FINPI">
+  <table id="sellOut"></table>
+</div>
+
+<div class="card">
+  <h2>Latest activity</h2>
+  <table id="acts"></table>
+</div>
+
+</main>
+<script>
+(function () {
+  'use strict';
+  var HORIZON = 'https://api.testnet.minepi.com';
+  var ISSUER = 'GCHPVBHZBKHOXOWHKFNTPEPIION63J7PRQLO4CKSSDUW7NPDZGVSJ2K4';
+  var POOL = '0a4f715eca24fe3736eccaf1990e881b7b2500ff5d7450d08802ff33b7780c64';
+  var SUPPLY = 10000000000, OPEN = 0.01, FEE = 0.003;
+  var PROJECT = ['GD6XWJONSCDNWPWJAJC32Y3ADKXRQBWW5GT2VQ2O3USO5LSH6WVOFPBU', 'GBS4S7ZQOV2WNP7MJ2W64HF4WNRUDXQBXDRLDHGSI7H3HCG6XYYYBMR3', 'GC74LS44AZC7JXE4C3Z7YLXJARFPOQKSEHFAEQTR45EKES6ZZVEAJIMG', 'GAF4YHTVMILYDU7TMSMVG2CGWHBHJ7WNBRCAYGXHAGFLDLKVTDHYG63M', 'GAYDKZWCOYI4B7MLP6MJ2QFIL4COXEJF3Y7SC3JQLNWP24A7UOZ5TZQT'];
+  var DAY = 86400000, range = 7, S = null;
+
+  function $(id) { return document.getElementById(id); }
+  function el(t, x) { var e = document.createElement(t); if (x != null) e.textContent = x; return e; }
+  function fmt(x, d) { var n = Number(x); if (!isFinite(n)) return '—'; return n.toLocaleString('en-US', { maximumFractionDigits: d == null ? 7 : d }); }
+  function px(n) { if (!isFinite(n) || n <= 0) return '—'; var d = n >= 1 ? 4 : Math.min(7, Math.max(4, 3 - Math.floor(Math.log10(n)))); return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function num(v) { v = String(v || '').replace(/,/g, '').trim(); return /^\d+(\.\d{1,7})?$/.test(v) ? Number(v) : NaN; }
+  function row(tbl, a, sub, b, cls) { var tr = el('tr'), x = el('td'), y = el('td'); x.appendChild(el('b', a)); if (sub) x.appendChild(el('small', sub)); y.textContent = b; if (cls) y.className = cls; tr.appendChild(x); tr.appendChild(y); tbl.appendChild(tr); }
+  function pct(a, b) { if (!(a > 0) || !(b > 0)) return null; return (a / b - 1) * 100; }
+  function chg(id, v) { var e = $(id); if (v == null) { e.textContent = '—'; e.className = 'flat'; return; } e.textContent = (v > 0 ? '+' : '') + v.toFixed(2) + '%'; e.className = Math.abs(v) < 0.005 ? 'flat' : v > 0 ? 'up' : 'down'; }
+  function ago(t) { var s = Math.max(0, (Date.now() - t) / 1000); if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago'; return Math.floor(s / 86400) + ' d ago'; }
+  async function get(path) { var r = await fetch(HORIZON + path); if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+  function res(list) { var o = { P: 0, F: 0 }; (list || []).forEach(function (x) { if (x.asset === 'native') o.P = Number(x.amount); else if (String(x.asset).indexOf('FINPI:') === 0) o.F = Number(x.amount); }); return o; }
+  async function finpiBal(a) { try { var j = await get('/accounts/' + a); if (!j) return 0; var l = (j.balances || []).find(function (b) { return b.asset_code === 'FINPI' && b.asset_issuer === ISSUER; }); return l ? Number(l.balance) : 0; } catch (e) { return 0; } }
+
+  /* Pool history: every pool event with the reserves right after it (oldest first). */
+  async function history() {
+    var out = [], url = '/liquidity_pools/' + POOL + '/effects?order=asc&limit=200', guard = 0;
+    while (url && guard++ < 25) {
+      var j = await get(url); var rec = (j && j._embedded && j._embedded.records) || [];
+      rec.forEach(function (e) { if (e.liquidity_pool && e.liquidity_pool.reserves) { var r = res(e.liquidity_pool.reserves); out.push({ t: Date.parse(e.created_at), type: e.type, P: r.P, F: r.F, tx: e.transaction_hash || '' }); } });
+      if (rec.length < 200) break;
+      var nx = j._links && j._links.next && j._links.next.href; url = nx ? nx.replace(/^https?:\/\/[^/]+/, '') : '';
+    }
+    var prev = null;
+    out.forEach(function (p) {
+      p.price = p.F > 0 ? p.P / p.F : 0;
+      if (prev && /trade/.test(p.type)) { var dF = prev.F - p.F, dP = p.P - prev.P; p.kind = dF > 0 ? 'buy' : 'sell'; p.fin = Math.abs(dF); p.pi = Math.abs(dP); }
+      else if (/deposit/.test(p.type)) { p.kind = 'add'; p.fin = prev ? p.F - prev.F : p.F; p.pi = prev ? p.P - prev.P : p.P; }
+      else if (/withdr/.test(p.type)) { p.kind = 'remove'; p.fin = prev ? prev.F - p.F : 0; p.pi = prev ? prev.P - p.P : 0; }
+      prev = p;
+    });
+    return out.filter(function (p) { return p.F > 0 && p.P > 0; });
+  }
+  function priceAt(h, t) { var v = null; for (var i = 0; i < h.length; i++) { if (h[i].t <= t) v = h[i].price; else break; } return v; }
+
+  async function load() {
+    $('upd').textContent = 'Updating…';
+    try {
+      var pool = await get('/liquidity_pools/' + POOL);
+      if (!pool) { S = null; $('price').textContent = 'No pool yet'; $('price2').textContent = ''; $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString(); return; }
+      var R = res(pool.reserves), h = await history();
+      var asset = await get('/assets?asset_code=FINPI&asset_issuer=' + ISSUER + '&limit=1'), A = asset && asset._embedded && asset._embedded.records[0];
+      var proj = 0; for (var i = 0; i < PROJECT.length; i++) proj += await finpiBal(PROJECT[i]);
+      S = { R: R, pool: pool, h: h, A: A, proj: proj, at: Date.now() };
+      paint();
+      $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    } catch (e) { $('upd').textContent = 'Not updated: ' + (e.message || e); }
+  }
+
+  function paint() {
+    var R = S.R, price = R.P / R.F, h = S.h, now = Date.now();
+    $('price').textContent = px(price) + ' Test-Pi';
+    $('price2').textContent = '1 Test-Pi = ' + fmt(R.F / R.P, 4) + ' FINPI';
+    var p24 = priceAt(h, now - DAY), p7 = priceAt(h, now - 7 * DAY), p0 = h.length ? h[0].price : OPEN;
+    chg('c24', pct(price, p24 || p0)); chg('c7', pct(price, p7 || p0)); chg('c0', pct(price, p0));
+    chart();
+
+    var A = S.A, total = A ? Number(A.amount || 0) + Number(A.claimable_balances_amount || 0) + Number(A.liquidity_pools_amount || 0) : SUPPLY;
+    var locked = A ? Number(A.claimable_balances_amount || 0) : 0, circ = Math.max(0, total - S.proj - locked);
+    var trades = h.filter(function (p) { return p.kind === 'buy' || p.kind === 'sell'; });
+    var d1 = trades.filter(function (p) { return p.t > now - DAY; }), d7 = trades.filter(function (p) { return p.t > now - 7 * DAY; });
+    var vol = function (a) { return a.reduce(function (s, p) { return s + p.pi; }, 0); };
+    var t = $('mkt'); t.innerHTML = '';
+    row(t, 'Market value', fmt(circ, 0) + ' FINPI in circulation × price', fmt(circ * price, 2) + ' Test-Pi');
+    row(t, 'Fully diluted value', fmt(SUPPLY, 0) + ' FINPI × price', fmt(SUPPLY * price, 0) + ' Test-Pi');
+    row(t, 'Volume 24h', d1.length + ' trades', fmt(vol(d1), 2) + ' Test-Pi');
+    row(t, 'Volume 7d', d7.length + ' trades', fmt(vol(d7), 2) + ' Test-Pi');
+    row(t, 'Buys / sells 24h', null, d1.filter(function (p) { return p.kind === 'buy'; }).length + ' / ' + d1.filter(function (p) { return p.kind === 'sell'; }).length);
+    row(t, 'Wallets with FINPI', 'trustlines', A && A.accounts ? fmt(A.accounts.authorized, 0) : '—');
+    row(t, 'Total supply', null, fmt(total, 0) + ' FINPI');
+    row(t, 'Locked or unclaimed', 'time-locked and claimable balances', fmt(locked, 0) + ' FINPI');
+
+    t = $('pool'); t.innerHTML = '';
+    row(t, 'FINPI in pool', null, fmt(R.F, 2));
+    row(t, 'Test-Pi in pool', null, fmt(R.P, 2));
+    row(t, 'Pool value', 'both sides at the current price', fmt(R.P * 2, 2) + ' Test-Pi');
+    row(t, 'Trading fee', null, (Number(S.pool.fee_bp || 30) / 100).toFixed(2) + '%');
+    row(t, 'Price move for a 100 Test-Pi buy', null, '+' + (quoteBuy(100).impact).toFixed(2) + '%');
+    row(t, 'Price move for a 10,000 FINPI sell', null, (quoteSell(10000).impact).toFixed(2) + '%');
+    var tr = el('tr'), td = el('td'); td.colSpan = 2; td.className = 'full'; td.appendChild(el('div', 'Pool ID')); td.lastChild.className = 'sub'; td.appendChild(el('div', POOL)); td.lastChild.className = 'mono'; tr.appendChild(td); t.appendChild(tr);
+
+    t = $('acts'); t.innerHTML = '';
+    var list = h.filter(function (p) { return p.kind; }).slice(-15).reverse();
+    if (!list.length) { var r0 = el('tr'), c0 = el('td', 'No trades yet'); c0.className = 'empty'; r0.appendChild(c0); t.appendChild(r0); }
+    list.forEach(function (p) {
+      var name = p.kind === 'buy' ? 'Buy' : p.kind === 'sell' ? 'Sell' : p.kind === 'add' ? 'Liquidity added' : 'Liquidity removed';
+      row(t, name, fmt(p.fin, 2) + ' FINPI · ' + fmt(p.pi, 4) + ' Test-Pi · ' + ago(p.t), px(p.price), p.kind === 'buy' ? 'up' : p.kind === 'sell' ? 'down' : '');
+    });
+    est();
+  }
+
+  function quoteBuy(x) { var R = S.R, xin = x * (1 - FEE), out = R.F * xin / (R.P + xin), np = (R.P + x) / (R.F - out); return { out: out, avg: x / out, impact: (np / (R.P / R.F) - 1) * 100, np: np }; }
+  function quoteSell(f) { var R = S.R, fin = f * (1 - FEE), out = R.P * fin / (R.F + fin), np = (R.P - out) / (R.F + f); return { out: out, avg: out / f, impact: (np / (R.P / R.F) - 1) * 100, np: np }; }
+  function est() {
+    var b = $('buyOut'), s = $('sellOut'); b.innerHTML = ''; s.innerHTML = ''; if (!S) return;
+    var x = num($('buyIn').value), f = num($('sellIn').value);
+    if (x > 0) { var q = quoteBuy(x); row(b, 'You receive about', 'average ' + px(q.avg) + ' Test-Pi per FINPI', fmt(q.out, 4) + ' FINPI'); row(b, 'Price after', null, px(q.np) + ' (+' + q.impact.toFixed(2) + '%)', 'up'); }
+    if (f > 0) { var w = quoteSell(f); row(s, 'You receive about', 'average ' + px(w.avg) + ' Test-Pi per FINPI', fmt(w.out, 4) + ' Test-Pi'); row(s, 'Price after', null, px(w.np) + ' (' + w.impact.toFixed(2) + '%)', 'down'); }
+  }
+
+  function chart() {
+    var box = $('chart'), h = S.h, now = Date.now();
+    if (!h.length) { box.innerHTML = '<div class="empty">No price history yet</div>'; return; }
+    var from = range ? now - range * DAY : h[0].t, pts = [];
+    var start = priceAt(h, from); if (start != null && from > h[0].t) pts.push({ t: from, v: start }); else from = h[0].t;
+    h.forEach(function (p) { if (p.t >= from) pts.push({ t: p.t, v: p.price }); });
+    pts.push({ t: now, v: S.R.P / S.R.F });
+    var W = 600, H = 260, L = 8, Rr = 125, T = 16, B = 40, lo = Infinity, hi = -Infinity;
+    pts.forEach(function (p) { lo = Math.min(lo, p.v); hi = Math.max(hi, p.v); });
+    if (hi - lo < hi * 0.002) { lo = lo * 0.99; hi = hi * 1.01; } else { var pad = (hi - lo) * 0.12; lo -= pad; hi += pad; }
+    var x = function (t) { return L + (t - from) / Math.max(1, now - from) * (W - L - Rr); }, y = function (v) { return T + (hi - v) / (hi - lo) * (H - T - B); };
+    var d = 'M' + x(pts[0].t).toFixed(1) + ' ' + y(pts[0].v).toFixed(1);
+    for (var i = 1; i < pts.length; i++) d += ' H' + x(pts[i].t).toFixed(1) + ' V' + y(pts[i].v).toFixed(1);
+    var up = pts[pts.length - 1].v >= pts[0].v, col = up ? '#0F8A4B' : '#C2362B';
+    var area = d + ' V' + (H - B) + ' H' + x(pts[0].t).toFixed(1) + ' Z';
+    var g = '';
+    [hi - (hi - lo) * 0.12, (hi + lo) / 2, lo + (hi - lo) * 0.12].forEach(function (v) { g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" stroke="#E2E7F1"/><text class="axis" x="' + (W - Rr + 8) + '" y="' + (y(v) + 7).toFixed(1) + '">' + px(v) + '</text>'; });
+    var dl = function (t) { var dt = new Date(t); return (range === 1 ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : dt.toLocaleDateString([], { day: 'numeric', month: 'short' })); };
+    g += '<text class="axis" x="' + L + '" y="' + (H - 8) + '">' + (range === 1 ? '24h ago' : dl(from)) + '</text><text class="axis" x="' + (W - Rr) + '" y="' + (H - 8) + '" text-anchor="end">Now</text>';
+    box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="FINPI price chart">' + g + '<path d="' + area + '" fill="' + col + '" fill-opacity=".08"/><path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/><circle cx="' + x(now).toFixed(1) + '" cy="' + y(pts[pts.length - 1].v).toFixed(1) + '" r="4" fill="' + col + '"/></svg>';
+  }
+
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { document.querySelectorAll('.tabs button').forEach(function (z) { z.classList.toggle('on', z === b); }); range = Number(b.getAttribute('data-r')); if (S) chart(); }; });
+  $('buyIn').oninput = est; $('sellIn').oninput = est;
+  $('refresh').onclick = load;
+  load(); setInterval(function () { if (!document.hidden) load(); }, 30000);
+})();
+</script>
+</body>
+</html>
