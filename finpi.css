@@ -1050,3 +1050,4 @@ html.dk .fav-a{border-color:var(--card)}
 .vbadge{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:4px 10px;border-radius:999px;background:#E8F6EE;color:#0F8A4B;font-size:12px;font-weight:700}.vbadge .ic{width:14px;height:14px}.vbadge.sm{margin-top:0;padding:2px 8px;font-size:11.5px}
 .vtick{display:inline-flex;vertical-align:-2px;color:#0F8A4B}.vtick .ic{width:15px;height:15px}
 html.dk .vbadge{background:rgba(15,138,75,.18);color:#5FD39A}html.dk .vtick{color:#5FD39A}
+.fmk-h{background:linear-gradient(135deg,#0B33B8,#1D4ED8);color:#fff;border-radius:16px;padding:16px 16px 6px;margin-bottom:12px}.fmk-k{font-size:12.5px;opacity:.85}.fmk-v{font-size:28px;font-weight:800;letter-spacing:-.5px}.fmk-v small{font-size:14px;font-weight:600;opacity:.85}.fmk-s{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;opacity:.95;margin-top:2px}.fmk-sp{margin-top:6px}.fmk-sp .sp{width:100%;height:58px;display:block}

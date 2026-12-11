@@ -1393,7 +1393,7 @@
         '<div class="sec"><h2>Settings</h2></div><div class="list set">' +
         row('edit', 'Name on receipts', get('name', '') ? get('name', '') : 'Not set', 'name') + row('globe', 'Currency', cname(curr()) + ' (' + curr() + ')', 'currency') + row('moon', 'Appearance', themeName(), 'theme') + (window.FPL ? row('globe', 'Language', FPL.LANGS[FPL.lang()], 'lang') : '') + (canInstall() ? row('down', 'Install FinPi', 'Add to home screen', 'install') : '') +
         row('bell', 'Notifications', !('Notification' in window) ? 'In-app alerts on' : get('push', false) ? 'Phone and in-app alerts' : 'In-app alerts on', 'push') + row('pie', 'Monthly budget', get('budget', 0) ? fpi(get('budget', 0)) + ' π' : 'Not set', 'budget') + row('card', 'Wallet address', get('addr', '') ? short(get('addr', '')) : 'Not added', 'addr-set') + hook('settings') + '</div>' +
-        (TEST ? '<div class="sec"><h2>FINPI</h2></div><div class="list set">' + row('star', 'FINPI Rewards', RW && RW.totals ? fpi(RW.totals.earned) + ' FINPI' : 'Earn, track and claim', 'rewards') + '</div>' : '') +
+        (TEST ? '<div class="sec"><h2>FINPI</h2></div><div class="list set">' + row('star', 'FINPI Rewards', RW && RW.totals ? fpi(RW.totals.earned) + ' FINPI' : 'Earn, track and claim', 'rewards') + row('trend', 'FINPI Market', FMK.d ? '1 FINPI = ' + fmkPx(FMK.d.price) + ' Test-Pi' : 'Price, chart and alerts', 'fmkt') + '</div>' : '') +
         '<div class="sec"><h2>Support</h2></div><div class="list set">' + row('info', 'Welcome tour', 'A quick look at FinPi', 'tour') +
         row('shield', 'Trust center', 'Payments, limits and records', 'security') + row('refresh', 'Reset', 'Pending payment or a problem? Reset fixes it', 'repair') + row('heart', sup ? 'You are a Supporter' : 'Become a Supporter', sup ? 'Thank you!' : '1 π · Supporter badge', 'supporter') +
         row('mail', 'Help & contact', 'Contact the FinPi team', 'help') + '</div>' +
@@ -1690,6 +1690,68 @@
   }
   function rwRefSheet() {
     var w = sheet('Who referred you?', '<input class="in" id="rw-in" autocomplete="off" placeholder="@username"><button type="button" class="btn" data-act="rw-refgo" style="margin-top:12px">Save</button>', { stack: true });
+  }
+  /* FINPI market (Testnet): price from the FINPI/Test-Pi pool, history from pool events, price alerts */
+  var FMK = { pool: '0a4f715eca24fe3736eccaf1990e881b7b2500ff5d7450d08802ff33b7780c64', issuer: 'GCHPVBHZBKHOXOWHKFNTPEPIION63J7PRQLO4CKSSDUW7NPDZGVSJ2K4', at: 0, d: null };
+  function fmkRes(list) { var o = { P: 0, F: 0 }; (list || []).forEach(function (x) { if (x.asset === 'native') o.P = Number(x.amount); else if (String(x.asset).indexOf('FINPI:') === 0) o.F = Number(x.amount); }); return o; }
+  function fmkPx(n) { if (!(n > 0)) return '—'; var d = n >= 1 ? 4 : Math.min(7, Math.max(4, 3 - Math.floor(Math.log10(n)))); return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function fmkJ(u) { return fetch(u, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  function fmkLoad(force) {
+    if (!TEST) return Promise.resolve(null);
+    if (!force && FMK.d && Date.now() - FMK.at < 60000) return Promise.resolve(FMK.d);
+    return Promise.all([fmkJ(HORIZON + '/liquidity_pools/' + FMK.pool), fmkJ(HORIZON + '/liquidity_pools/' + FMK.pool + '/effects?order=desc&limit=200')]).then(function (a) {
+      var pool = a[0]; if (!pool || !pool.reserves) return FMK.d;
+      var R = fmkRes(pool.reserves); if (!(R.F > 0 && R.P > 0)) return FMK.d;
+      var price = R.P / R.F, ev = [];
+      ((a[1] && a[1]._embedded && a[1]._embedded.records) || []).forEach(function (e) { if (e.liquidity_pool && e.liquidity_pool.reserves) { var r = fmkRes(e.liquidity_pool.reserves); if (r.F > 0 && r.P > 0) ev.push({ t: Date.parse(e.created_at), p: r.P / r.F }); } });
+      ev.reverse();
+      var cut = Date.now() - 864e5, p24 = null; ev.forEach(function (x) { if (x.t <= cut) p24 = x.p; }); if (p24 === null && ev.length) p24 = ev[0].p;
+      var wk = ev.filter(function (x) { return x.t > Date.now() - 7 * 864e5; }).map(function (x) { return x.p; }); wk.push(price); if (wk.length < 2) wk.unshift(price);
+      FMK.d = { price: price, P: R.P, F: R.F, ch: p24 ? (price / p24 - 1) * 100 : null, spark: wk }; FMK.at = Date.now();
+      return FMK.d;
+    });
+  }
+  function fmkCheck() {
+    if (!TEST) return;
+    var al = get('fpAlert', {}) || {}; if (!(al.up > 0) && !(al.dn > 0)) return;
+    fmkLoad(true).then(function (d) {
+      if (!d) return; var al2 = get('fpAlert', {}) || {}, ch = false;
+      if (al2.up > 0 && d.price >= al2.up) { addNote('trend', 'FINPI above ' + fmkPx(al2.up) + ' Test-Pi', 'Now ' + fmkPx(d.price) + ' Test-Pi', 'fpa-up-' + al2.up + '-' + Math.floor(Date.now() / 864e5)); toast('FINPI is above ' + fmkPx(al2.up) + ' Test-Pi'); al2.up = 0; ch = true; }
+      if (al2.dn > 0 && d.price <= al2.dn) { addNote('trend', 'FINPI below ' + fmkPx(al2.dn) + ' Test-Pi', 'Now ' + fmkPx(d.price) + ' Test-Pi', 'fpa-dn-' + al2.dn + '-' + Math.floor(Date.now() / 864e5)); toast('FINPI is below ' + fmkPx(al2.dn) + ' Test-Pi'); al2.dn = 0; ch = true; }
+      if (ch) put('fpAlert', al2);
+    });
+  }
+  if (TEST) { setTimeout(fmkCheck, 4000); setInterval(function () { if (!document.hidden) fmkCheck(); }, 300000); }
+  function fmkSheet() {
+    var w = sheet('FINPI Market', '<div class="empty">' + ic('trend') + '<div>Loading…</div></div>');
+    var addr = get('addr', '');
+    Promise.all([fmkLoad(true), addr ? fmkJ(HORIZON + '/accounts/' + addr) : Promise.resolve(null)]).then(function (a) {
+      var d = a[0], body = w.querySelector('.sh'); if (!body) return;
+      if (!d) { body.lastChild.outerHTML = '<div class="empty">' + ic('trend') + '<div>The FINPI market is not available right now.</div></div>'; return; }
+      var bal = null; if (a[1] && a[1].balances) { bal = 0; a[1].balances.forEach(function (b) { if (b.asset_code === 'FINPI' && b.asset_issuer === FMK.issuer) bal = Number(b.balance); }); }
+      var al = get('fpAlert', {}) || {}, up = d.ch !== null && d.ch >= 0;
+      var html = '<div class="fmk-h"><div class="fmk-k">Price</div><div class="fmk-v num">' + fmkPx(d.price) + ' <small>Test-Pi</small></div>' +
+        '<div class="fmk-s"><span class="num">1 Test-Pi = ' + fmkPx(d.F / d.P) + ' FINPI</span>' + (d.ch !== null ? '<span class="pill ' + (up ? 'up' : 'dn') + '">' + (up ? '▲ ' : '▼ ') + Math.abs(d.ch).toFixed(2) + '% · 24h</span>' : '') + '</div>' +
+        '<div class="fmk-sp">' + spark(d.spark, 300, 58, '#FFFFFF', .25) + '</div></div>' +
+        '<div class="list set">' +
+        '<div class="txr"><span>FINPI in pool</span><b class="num">' + fpi(Math.round(d.F * 100) / 100) + '</b></div>' +
+        '<div class="txr"><span>Test-Pi in pool</span><b class="num">' + fpi(Math.round(d.P * 100) / 100) + '</b></div>' +
+        (bal !== null ? '<div class="txr"><span>Your FINPI</span><b class="num">' + fpi(bal) + ' · ≈ ' + fpi(Math.round(bal * d.price * 10000) / 10000) + ' Test-Pi</b></div>' : '') +
+        '</div>' +
+        '<div class="day">Price alerts</div>' +
+        '<label class="l" for="fa-up">Alert when FINPI is above (Test-Pi)</label><input class="in" id="fa-up" inputmode="decimal" autocomplete="off" value="' + (al.up > 0 ? esc(String(al.up)) : '') + '" placeholder="' + esc(fmkPx(d.price * 1.1)) + '">' +
+        '<label class="l" for="fa-dn">Alert when FINPI is below (Test-Pi)</label><input class="in" id="fa-dn" inputmode="decimal" autocomplete="off" value="' + (al.dn > 0 ? esc(String(al.dn)) : '') + '" placeholder="' + esc(fmkPx(d.price * 0.9)) + '">' +
+        '<button type="button" class="btn" data-act="fa-save" style="margin-top:12px">Save alerts</button>' +
+        '<div style="display:flex;gap:10px;margin-top:10px;align-items:stretch"><a class="btn ghost" style="flex:1;margin:0" href="/market.html" target="_blank" rel="noopener">Full market</a><a class="btn ghost" style="flex:1;margin:0" href="/transparency.html" target="_blank" rel="noopener">Transparency</a></div>';
+      body.lastChild.outerHTML = '<div class="fmk">' + html + '</div>';
+    });
+  }
+  function fmkSave() {
+    var n = function (id) { var e = $('#' + id), v = e ? String(e.value).replace(/,/g, '').trim() : ''; return /^\d+(\.\d{1,7})?$/.test(v) && Number(v) > 0 ? Number(v) : 0; };
+    var up = n('fa-up'), dn = n('fa-dn'), p = FMK.d ? FMK.d.price : 0;
+    if (p && up && up <= p) return toast('The "above" alert must be higher than the current price');
+    if (p && dn && dn >= p) return toast('The "below" alert must be lower than the current price');
+    put('fpAlert', { up: up, dn: dn }); toast(up || dn ? 'Price alerts saved' : 'Price alerts cleared');
   }
   function render(tab) {
     S.tab = tab; var v = $('#view'); if (!v) return;
@@ -2123,7 +2185,7 @@
     contacts: contactsSheet, links: linksSheet, split: splitSheet, rems: remsSheet, alerts: alertsSheet, statement: statementSheet, tour: function () { onboarding(true); },
     'rem-pay': function (el) { remPay(el.dataset.id); },
     signin: function () { signIn(); },
-    rewards: function () { rwSheet(); }, 'rw-share': function () { shareText('FinPi', 'Join me on FinPi: ' + location.origin + '/?ref=' + me()); }, 'rw-ref': function () { rwRefSheet(); },
+    rewards: function () { rwSheet(); }, fmkt: function () { fmkSheet(); }, 'fa-save': function () { fmkSave(); }, 'rw-share': function () { shareText('FinPi', 'Join me on FinPi: ' + location.origin + '/?ref=' + me()); }, 'rw-ref': function () { rwRefSheet(); },
     'rw-refgo': function () { var v = (($('#rw-in') || {}).value || '').trim().replace(/^@/, ''); if (!/^[A-Za-z0-9_.-]{2,40}$/.test(v)) return toast('Enter a username'); api('/rewards', { a: 'refer', accessToken: S.token, referrer: v }).then(function (d) { if (d && d.ok) { put('refDone', v); toast('Referral recorded'); rwSheet(); } else toast((d && d.error) || 'Could not save'); }).catch(function () { toast('Could not save'); }); },
     price: function () { go('wallet'); }, 'price-retry': function (el, e) { e.stopPropagation(); loadPrice(true); paintPrice(); },
     currency: function (el, e) { e && e.stopPropagation(); curSheet(); },
