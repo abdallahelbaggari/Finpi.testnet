@@ -20,8 +20,10 @@ async function ddb(env) {
 }
 const clip = (v, n) => String(v == null ? '' : v).replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 function newId() { const A = 'abcdefghjkmnpqrstuvwxyz23456789', u = crypto.getRandomValues(new Uint8Array(10)); let c = ''; for (const b of u) c += A[b % 31]; return c; }
-const pub = (r) => ({ id: r.id, name: r.name, cat: r.cat, city: r.city, country: r.country, about: r.about, target: r.target, logo: r.logo || '', ts: r.ts, verified: r.vf === 'verified' });
+const pub = (r) => ({ id: r.id, name: r.name, cat: r.cat, city: r.city, country: r.country, about: r.about, target: r.target, logo: r.logo || '', ts: r.ts, verified: r.vf === 'verified', featured: !!(r.fu && r.fu > Date.now()) });
 const VJ = "SELECT dir.*, m.status AS vf FROM dir LEFT JOIN reward_merchants m ON m.uid = dir.uid";
+const VJB = "SELECT dir.*, m.status AS vf, bf.until AS fu FROM dir LEFT JOIN reward_merchants m ON m.uid = dir.uid LEFT JOIN benefits bf ON bf.uid = dir.uid AND bf.item = 'featured'";
+async function hasBenefits(d) { try { await d.prepare('SELECT 1 FROM benefits LIMIT 1').first(); return true; } catch (e) { return false; } }
 async function hasMerchants(d) { try { await d.prepare('SELECT 1 FROM reward_merchants LIMIT 1').first(); return true; } catch (e) { return false; } }
 
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: H }); }
@@ -31,11 +33,12 @@ export async function onRequestGet({ request, env }) {
     if (!(await rateOk(env, request, 'dirg', 1200))) return json({ ok: false, error: 'Too many requests. Try again in a few minutes.' });
     const u = new URL(request.url), q = clip(u.searchParams.get('q'), 40).toLowerCase(), cat = CATS.includes(u.searchParams.get('cat')) ? u.searchParams.get('cat') : '', page = Math.max(0, Math.min(50, Number(u.searchParams.get('page')) || 0));
     const mj = await hasMerchants(d), vOnly = u.searchParams.get('v') === '1' && mj;
-    let sql = (mj ? VJ : 'SELECT * FROM dir') + ' WHERE hidden = 0', args = [];
+    const bj = mj && await hasBenefits(d);
+    let sql = (bj ? VJB : mj ? VJ : 'SELECT * FROM dir') + ' WHERE hidden = 0', args = [];
     if (vOnly) sql += " AND m.status = 'verified'";
     if (cat) { sql += ' AND dir.cat = ?'; args.push(cat); }
     if (q) { sql += ' AND (lower(dir.name) LIKE ? OR lower(dir.city) LIKE ? OR lower(dir.country) LIKE ? OR lower(dir.about) LIKE ?)'; const l = '%' + q.replace(/[%_]/g, '') + '%'; args.push(l, l, l, l); }
-    sql += ' ORDER BY dir.ts DESC LIMIT ? OFFSET ?'; args.push(PAGE + 1, page * PAGE);
+    sql += bj ? ' ORDER BY CASE WHEN bf.until > ' + Date.now() + ' THEN 0 ELSE 1 END, dir.ts DESC LIMIT ? OFFSET ?' : ' ORDER BY dir.ts DESC LIMIT ? OFFSET ?'; args.push(PAGE + 1, page * PAGE);
     const rs = await d.prepare(sql).bind(...args).all(), L = rs.results || [];
     return json({ ok: true, items: L.slice(0, PAGE).map(pub), more: L.length > PAGE });
   } catch (e) { return json({ ok: false, error: 'The directory is not available right now.' }); }

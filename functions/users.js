@@ -26,8 +26,9 @@ export async function onRequestGet({ request, env }) {
   const d = await db(env), r = await userByName(d, name);
   let addr = '';
   if (r) { await withAddr(d); const a = await d.prepare('SELECT addr FROM users WHERE username = ? COLLATE NOCASE').bind(r.username).first().catch(() => null); addr = a && G_RE.test(a.addr || '') ? a.addr : ''; }
-  let merchant = false;
-  if (r) { const m = await d.prepare("SELECT 1 AS x FROM reward_merchants WHERE uid = ? AND status = 'verified'").bind(r.uid).first().catch(() => null); merchant = !!m; }
-  return json({ ok: true, exists: !!r, username: r ? r.username : '', addr, merchant });
+  let merchant = false, member = false;
+  if (r) { const m = await d.prepare("SELECT 1 AS x FROM reward_merchants WHERE uid = ? AND status = 'verified'").bind(r.uid).first().catch(() => null); merchant = !!m;
+    const bm = await d.prepare("SELECT 1 AS x FROM benefits WHERE uid = ? AND item = 'member' AND until > ?").bind(r.uid, Date.now()).first().catch(() => null); member = !!bm; }
+  return json({ ok: true, exists: !!r, username: r ? r.username : '', addr, merchant, member });
 }
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: H }); }

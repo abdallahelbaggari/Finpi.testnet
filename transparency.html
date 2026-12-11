@@ -132,6 +132,7 @@ ul{margin:0;padding-left:18px}li{margin:4px 0}
         row(t, 'Paid', 'sent as claimable balances', g('sent') + g('claimed') + g('removed') + ' · ' + fmt(s('sent') + s('claimed') + s('removed'), 4) + ' FINPI');
         row(t, 'Claimed by users', null, g('claimed') + ' · ' + fmt(s('claimed'), 4) + ' FINPI');
         row(t, 'Cancelled', 'failed a rule', String(g('void')));
+        try { var rq = await fetch('/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ a: 'stats' }) }), rs = await rq.json(); if (rs && rs.ok) row(t, 'Spent on FinPi benefits', 'returned to the user rewards pool', rs.count + ' · ' + fmt(rs.fin, 4) + ' FINPI'); } catch (e) {}
         (o.batches || []).filter(function (b) { return b.tx_hash && (b.status === 'confirmed' || b.status === 'sent'); }).forEach(function (b) { row(t, 'Payout ' + day(b.ts), fmt(b.total, 4) + ' FINPI', link(b.tx_hash)); });
       } catch (e) { row(t, 'Rewards', null, 'Not available'); }
       $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString();

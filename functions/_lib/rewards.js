@@ -33,6 +33,7 @@ export const MARKET = {
   async get() { if (Date.now() - this.at < this.ttl) return this.val; try { this.val = await this.read(); } catch (e) { this.val = null; } this.at = Date.now(); return this.val; }
 };
 async function market() { const m = await MARKET.get(); return { price: m ? Math.max(m.price, RULES.refPrice) : RULES.refPrice, cap: m ? m.poolFinpi * RULES.poolCapPct / 100 : RULES.dailyCapFallback }; }
+export async function finpiPrice() { return (await market()).price; }
 export async function rewardFor(value) { const m = await market(); return { amount: Math.floor(Number(value) * RULES.rateBps / 10000 / m.price * 1e7) / 1e7, price: m.price }; }
 const ACTIVE = "status IN ('held', 'pending', 'batched', 'sent', 'claimed', 'removed')";   // counts toward limits and budgets; 'void' does not
 const G_RE = /^G[A-Z2-7]{55}$/;

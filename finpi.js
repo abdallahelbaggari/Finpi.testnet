@@ -659,7 +659,7 @@
           if (!d.ok) { h.innerHTML = '<span class="bad">' + esc(d.error || 'Could not check right now.') + '</span>'; return; }
           if (d.exists && d.username.toLowerCase() === me().toLowerCase()) { h.innerHTML = '<span class="bad">That is you.</span>'; return; }
           if (d.exists && !S.cfg.enabled) { if (/^G[A-Z2-7]{55}$/.test(d.addr || '')) { ok = d.addr; okName = d.username; h.innerHTML = '<span class="ok">✓ @' + esc(d.username) + ' · ' + esc(short(d.addr)) + '</span>' + (d.merchant ? ' <span class="vbadge sm">' + ic('check') + 'Verified merchant</span>' : ''); } else h.innerHTML = '<span class="bad">@' + esc(d.username) + ' has not added a wallet address yet.</span>'; return; }
-          if (d.exists) { ok = d.username; h.innerHTML = '<span class="ok">✓ @' + esc(d.username) + ' is on FinPi</span>' + (d.merchant ? ' <span class="vbadge sm">' + ic('check') + 'Verified merchant</span>' : ''); }
+          if (d.exists) { ok = d.username; h.innerHTML = '<span class="ok">✓ @' + esc(d.username) + ' is on FinPi</span>' + (d.merchant ? ' <span class="vbadge sm">' + ic('check') + 'Verified merchant</span>' : '') + (d.member ? ' <span class="vbadge sm mb">' + ic('star') + 'FINPI Member</span>' : ''); }
           else h.innerHTML = '<span class="bad">@' + esc(name) + ' has not used FinPi yet.' + (addrOn ? ' You can send to their wallet address instead.' : ' They need to sign in to FinPi once to receive by @username.') + '</span>';
         }).catch(function () { h.textContent = 'No connection. Try again.'; });
       }, 400);
@@ -1393,7 +1393,7 @@
         '<div class="sec"><h2>Settings</h2></div><div class="list set">' +
         row('edit', 'Name on receipts', get('name', '') ? get('name', '') : 'Not set', 'name') + row('globe', 'Currency', cname(curr()) + ' (' + curr() + ')', 'currency') + row('moon', 'Appearance', themeName(), 'theme') + (window.FPL ? row('globe', 'Language', FPL.LANGS[FPL.lang()], 'lang') : '') + (canInstall() ? row('down', 'Install FinPi', 'Add to home screen', 'install') : '') +
         row('bell', 'Notifications', !('Notification' in window) ? 'In-app alerts on' : get('push', false) ? 'Phone and in-app alerts' : 'In-app alerts on', 'push') + row('pie', 'Monthly budget', get('budget', 0) ? fpi(get('budget', 0)) + ' π' : 'Not set', 'budget') + row('card', 'Wallet address', get('addr', '') ? short(get('addr', '')) : 'Not added', 'addr-set') + hook('settings') + '</div>' +
-        (TEST ? '<div class="sec"><h2>FINPI</h2></div><div class="list set">' + row('star', 'FINPI Rewards', RW && RW.totals ? fpi(RW.totals.earned) + ' FINPI' : 'Earn, track and claim', 'rewards') + row('trend', 'FINPI Market', FMK.d ? '1 FINPI = ' + fmkPx(FMK.d.price) + ' Test-Pi' : 'Price, chart and alerts', 'fmkt') + '</div>' : '') +
+        (TEST ? '<div class="sec"><h2>FINPI</h2></div><div class="list set">' + row('star', 'FINPI Rewards', RW && RW.totals ? fpi(RW.totals.earned) + ' FINPI' : 'Earn, track and claim', 'rewards') + row('trend', 'FINPI Market', FMK.d ? '1 FINPI = ' + fmkPx(FMK.d.price) + ' Test-Pi' : 'Price, chart and alerts', 'fmkt') + row('cart', 'Spend FINPI', 'Benefits paid with FINPI', 'redeem') + '</div>' : '') +
         '<div class="sec"><h2>Support</h2></div><div class="list set">' + row('info', 'Welcome tour', 'A quick look at FinPi', 'tour') +
         row('shield', 'Trust center', 'Payments, limits and records', 'security') + row('refresh', 'Reset', 'Pending payment or a problem? Reset fixes it', 'repair') + row('heart', sup ? 'You are a Supporter' : 'Become a Supporter', sup ? 'Thank you!' : '1 π · Supporter badge', 'supporter') +
         row('mail', 'Help & contact', 'Contact the FinPi team', 'help') + '</div>' +
@@ -1752,6 +1752,59 @@
     if (p && up && up <= p) return toast('The "above" alert must be higher than the current price');
     if (p && dn && dn >= p) return toast('The "below" alert must be lower than the current price');
     put('fpAlert', { up: up, dn: dn }); toast(up || dn ? 'Price alerts saved' : 'Price alerts cleared');
+  }
+  /* Spend FINPI (Testnet): the user sends an exact FINPI amount from their saved wallet; the server confirms it on the blockchain */
+  var RDX = { o: null, t: 0 };
+  function rdDate(t) { return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function rdSheet() {
+    if (!signedIn()) return toast('Sign in to spend FINPI');
+    var w = sheet('Spend FINPI', '<div class="empty">' + ic('cart') + '<div>Loading…</div></div>');
+    api('/redeem', { a: 'catalog', accessToken: S.token }).then(function (d) {
+      var body = w.querySelector('.sh'); if (!body) return;
+      if (!d || !d.ok) { body.lastChild.outerHTML = '<div class="empty">' + ic('cart') + '<div>' + esc((d && d.error) || 'Not available right now.') + '</div></div>'; return; }
+      var names = {}; (d.items || []).forEach(function (i) { names[i.id] = i.name; });
+      var html = (d.active && d.active.length ? '<div class="day">Your benefits</div><div class="list set">' + d.active.map(function (a) { return '<div class="txr"><span>' + esc(names[a.item] || a.item) + '</span><b>Until ' + esc(rdDate(a.until)) + '</b></div>'; }).join('') + '</div>' : '') +
+        (d.open ? '<button type="button" class="btn" data-act="rd-open" style="margin-bottom:10px">Continue: ' + esc(d.open.name) + ' · ' + esc(d.open.fin) + ' FINPI</button>' : '') +
+        '<div class="day">Benefits</div><div class="list">' + (d.items || []).map(function (i) {
+          return '<button type="button" class="li" data-rd="' + esc(i.id) + '"><span class="ico">' + ic(i.id === 'featured' ? 'pos' : 'star') + '</span><span class="grow"><b>' + esc(i.name) + '</b><small>' + i.days + ' days' + (i.merchant ? ' · for listed businesses' : '') + '</small></span><b class="num">' + fpi(i.cost) + ' FINPI</b></button>';
+        }).join('') + '</div>' +
+        '<p class="small muted" style="margin:10px 2px">' + Math.round((d.discount || 0) * 100) + '% below the pool price · Pi Testnet</p>';
+      RDX.o = d.open || null;
+      body.lastChild.outerHTML = '<div class="rd">' + html + '</div>';
+    });
+  }
+  function rdOrder(item) {
+    if (!get('addr', '')) { toast('Add your wallet address first'); return addrSheet(true); }
+    api('/redeem', { a: 'order', accessToken: S.token, item: item }).then(function (d) {
+      if (!d || !d.ok) return toast((d && d.error) || 'Not available right now');
+      RDX.o = d.order; rdShow();
+    }).catch(function () { toast('Connection problem'); });
+  }
+  function rdShow() {
+    var o = RDX.o; if (!o) return;
+    var paid = o.status === 'paid', open = o.status === 'open';
+    var w = sheet(o.name, (paid ? '<div class="empty">' + ic('check') + '<div><b>Benefit active</b></div></div>' : '') +
+      '<div class="list set">' +
+      '<div class="txr"><span>Send exactly</span><b class="num">' + esc(o.fin) + ' FINPI</b></div>' +
+      '<div class="txr"><span>To</span><b class="num" style="word-break:break-all;text-align:right">' + esc(o.to) + '</b></div>' +
+      '<div class="txr"><span>From your wallet</span><b class="num">' + esc(short(o.addr)) + '</b></div>' +
+      '<div class="txr"><span>Status</span><b>' + (paid ? 'Paid' : open ? 'Waiting for payment' : o.status === 'expired' ? 'Expired' : 'Cancelled') + '</b></div>' +
+      (open ? '<div class="txr"><span>Valid until</span><b>' + esc(new Date(o.exp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + '</b></div>' : '') +
+      (o.tx ? '<div class="txr"><span>Transaction</span><b class="num"><a href="https://blockexplorer.minepi.com/testnet/tx/' + esc(o.tx) + '" target="_blank" rel="noopener">' + esc(o.tx.slice(0, 8) + '…' + o.tx.slice(-6)) + '</a></b></div>' : '') +
+      '</div>' +
+      (open ? '<div style="display:flex;gap:10px;margin-top:12px"><button type="button" class="btn ghost" style="flex:1;margin:0" data-act="rd-camt">Copy amount</button><button type="button" class="btn ghost" style="flex:1;margin:0" data-act="rd-cto">Copy address</button></div>' +
+        '<button type="button" class="btn" data-act="rd-check" style="margin-top:10px">Check payment</button><button type="button" class="btn ghost" data-act="rd-cancel" style="margin-top:8px">Cancel</button>' : ''), { stack: true });
+    if (open) { clearInterval(RDX.t); RDX.t = setInterval(function () { if (!document.body.contains(w)) return clearInterval(RDX.t); if (!document.hidden) rdCheck(true); }, 15000); }
+  }
+  function rdCheck(quiet) {
+    var o = RDX.o; if (!o) return;
+    api('/redeem', { a: 'check', accessToken: S.token, id: o.id }).then(function (d) {
+      if (!d || !d.ok || !d.order) { if (!quiet) toast((d && d.error) || 'Try again'); return; }
+      var was = RDX.o.status; RDX.o = d.order;
+      if (d.order.status !== was || !quiet) { $$('.sh-wrap').slice(-1).forEach(function (x) { x.remove(); }); rdShow(); }
+      if (d.order.status === 'paid' && was !== 'paid') { clearInterval(RDX.t); toast(d.order.name + ' is active'); addNote('check', d.order.name + ' active', d.order.fin + ' FINPI received', 'rd-' + d.order.id); }
+      else if (!quiet && d.order.status === 'open') toast('Payment not found yet');
+    }).catch(function () { if (!quiet) toast('Connection problem'); });
   }
   function render(tab) {
     S.tab = tab; var v = $('#view'); if (!v) return;
@@ -2185,7 +2238,7 @@
     contacts: contactsSheet, links: linksSheet, split: splitSheet, rems: remsSheet, alerts: alertsSheet, statement: statementSheet, tour: function () { onboarding(true); },
     'rem-pay': function (el) { remPay(el.dataset.id); },
     signin: function () { signIn(); },
-    rewards: function () { rwSheet(); }, fmkt: function () { fmkSheet(); }, 'fa-save': function () { fmkSave(); }, 'rw-share': function () { shareText('FinPi', 'Join me on FinPi: ' + location.origin + '/?ref=' + me()); }, 'rw-ref': function () { rwRefSheet(); },
+    rewards: function () { rwSheet(); }, fmkt: function () { fmkSheet(); }, redeem: function () { rdSheet(); }, 'rd-open': function () { rdShow(); }, 'rd-check': function () { rdCheck(false); }, 'rd-camt': function () { RDX.o && copy(RDX.o.fin); }, 'rd-cto': function () { RDX.o && copy(RDX.o.to); }, 'rd-cancel': function () { if (!RDX.o) return; api('/redeem', { a: 'cancel', accessToken: S.token, id: RDX.o.id }).then(function () { clearInterval(RDX.t); RDX.o = null; closeSheets(); toast('Cancelled'); }); }, 'fa-save': function () { fmkSave(); }, 'rw-share': function () { shareText('FinPi', 'Join me on FinPi: ' + location.origin + '/?ref=' + me()); }, 'rw-ref': function () { rwRefSheet(); },
     'rw-refgo': function () { var v = (($('#rw-in') || {}).value || '').trim().replace(/^@/, ''); if (!/^[A-Za-z0-9_.-]{2,40}$/.test(v)) return toast('Enter a username'); api('/rewards', { a: 'refer', accessToken: S.token, referrer: v }).then(function (d) { if (d && d.ok) { put('refDone', v); toast('Referral recorded'); rwSheet(); } else toast((d && d.error) || 'Could not save'); }).catch(function () { toast('Could not save'); }); },
     price: function () { go('wallet'); }, 'price-retry': function (el, e) { e.stopPropagation(); loadPrice(true); paintPrice(); },
     currency: function (el, e) { e && e.stopPropagation(); curSheet(); },
@@ -2273,6 +2326,7 @@
     var mo = e.target.closest('[data-mon]'); if (mo) { S.month = Math.min(0, S.month + Number(mo.dataset.mon)); render('activity'); return; }
     var fv = e.target.closest('[data-fav]'); if (fv && !fv.closest('.sh-wrap')) { payTo(fv.dataset.fav); return; }
     var rwi = e.target.closest('[data-rw]'); if (rwi) { rwReceipt(+rwi.dataset.rw); return; }
+    var rdi = e.target.closest('[data-rd]'); if (rdi) { rdOrder(rdi.dataset.rd); return; }
     var rc = e.target.closest('[data-rc]'); if (rc) { var ri = rc.dataset.rc; showRcpt(ri.charAt(0) === 'x' ? S.extra[+ri.slice(1)] : rcpts()[+ri]); return; }
     var pe = e.target.closest('[data-pend]'); if (pe) { pendSheet(pe.dataset.pend); return; }
     var cq = e.target.closest('[data-catq]'); if (cq) { S.q = cq.dataset.catq; S.filter = 'out'; S.seg = 'tx'; go('activity'); return; }
