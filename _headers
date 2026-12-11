@@ -35,3 +35,7 @@
 /market.html
   Cache-Control: no-cache
   X-Robots-Tag: noindex, nofollow
+
+/transparency.html
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow
