@@ -86,5 +86,34 @@ const near = (a, b) => Math.abs(Number(a) - b) < 1e-7;
   const a1 = await pay(d2, 'u1', 'm1', 1, 'paid', T0), a2 = await pay(d2, 'u3', 'm2', 1, 'paid', T0), a3 = await pay(d2, 'u4', 'm3', 1, 'paid', T0);
   const res = [(await R.onTransferPaid(d2, a1, T0)).reason, (await R.onTransferPaid(d2, a2, T0)).reason, (await R.onTransferPaid(d2, a3, T0)).reason];
   ok('year budget is a hard maximum (test budget 1 = 2 rewards of 0.5)', res[0] === '' && res[1] === '' && res[2] === 'year budget reached', JSON.stringify(res)); R.RULES.yearBudget = sy; }
-ok('parameters: 0.5% · ref price 0.01 · merchants only · 7-day claim delay · 7-day ring window · cap 1% of pool', R.RULES.rateBps === 50 && R.RULES.refPrice === 0.01 && R.RULES.merchantOnly && R.RULES.claimDelayMs === 7 * DAY && R.RULES.ringWindowMs === 7 * DAY && R.RULES.poolCapPct === 1);
+// 7 · monthly limit and the 30-day average price
+{ const d = await setup(); const ms = ['x0', 'x1', 'x2', 'x3', 'x4'];
+  for (let i = 0; i < 5; i++) { await R.setMerchant(d, ms[i], true, '', T0); await d.prepare('INSERT INTO users VALUES (?, ?, 0, ?)').bind(ms[i], ms[i], 'G' + ('Y' + 'ABCDE'[i]).padEnd(55, 'Q')).run(); }
+  let got = 0, wrong = 0;
+  for (let day = 0; day < 20; day++) for (let i = 0; i < 5; i++) { const t = T0 + day * DAY + i * 60000, p = await pay(d, 'u3', ms[i], 1, 'paid', t); const r = await R.onTransferPaid(d, p, t); if (r.status === 'pending') got++; else wrong++; }
+  const t101 = T0 + 20 * DAY, p101 = await pay(d, 'u3', 'x0', 1, 'paid', t101), r101 = await R.onTransferPaid(d, p101, t101);
+  ok('monthly limit: 100 rewards per customer, 101st refused', got === 100 && wrong === 0 && r101.reason === 'monthly reward limit reached', got + ' rewarded, 101st: ' + r101.reason);
+  const t102 = Date.UTC(2027, 0, 2, 9, 0), p102 = await pay(d, 'u3', 'x0', 1, 'paid', t102);
+  ok('monthly limit resets in the next UTC month', (await R.onTransferPaid(d, p102, t102)).status === 'pending'); }
+{ const D30 = 30 * DAY, now = Date.UTC(2026, 11, 12);
+  ok('average price: no events gives none', R.twap([], now) === null);
+  ok('average price: one steady price', near(R.twap([{ t: now - 5 * DAY, price: 0.01 }], now), 0.01));
+  ok('average price: young pool averaged over its own life (0.01 for 28 days, 0.4 for 2)', near(R.twap([{ t: now - 30 * DAY, price: 0.01 }, { t: now - 2 * DAY, price: 0.4 }], now), (0.01 * 28 + 0.4 * 2) / 30));
+  ok('average price: price before the window counts (0.05 then 0.2 for the last 10 days)', near(R.twap([{ t: now - 40 * DAY, price: 0.05 }, { t: now - 10 * DAY, price: 0.2 }], now), (0.05 * 20 + 0.2 * 10) / 30));
+  ok('average price: events after now are ignored', near(R.twap([{ t: now - DAY, price: 0.3 }, { t: now + DAY, price: 9 }], now), 0.3));
+  MK = { price: 0.4211, poolFinpi: 25000, twap: 0.1 }; let rf = await R.rewardFor(10);
+  ok('rising market: pool price is highest, reward unchanged (10 Test-Pi at 0.4211 = 0.1187 FINPI)', near(rf.amount, Math.floor(0.05 / 0.4211 * 1e7) / 1e7) && rf.price === 0.4211, String(rf.amount));
+  MK = { price: 0.05, poolFinpi: 25000, twap: 0.2 }; rf = await R.rewardFor(10);
+  ok('falling market: the 30-day average is used, so fewer FINPI than at the pool price (0.25, not 1)', near(rf.amount, 0.25) && rf.price === 0.2, String(rf.amount));
+  ok('redemption price is not affected by the average', (await R.finpiPrice()) === 0.05);
+  MK = { price: 0.005, poolFinpi: 25000, twap: 0.004 }; rf = await R.rewardFor(10);
+  ok('below the floor: 0.01 is used (5 FINPI)', near(rf.amount, 5) && rf.price === 0.01, String(rf.amount));
+  MK = { price: 0.3, poolFinpi: 25000, twap: null }; rf = await R.rewardFor(10);
+  ok('average unavailable: pool price with floor, as before', near(rf.amount, Math.floor(0.05 / 0.3 * 1e7) / 1e7) && rf.price === 0.3, String(rf.amount));
+  MK = null; rf = await R.rewardFor(10);
+  ok('no pool: floor price 0.01', near(rf.amount, 5) && rf.price === 0.01);
+  MK = { price: 0.05, poolFinpi: 25000, twap: 0.2 };
+  const d = await setup(); const p = await pay(d, 'u1', 'm1', 10, 'paid', T0); await R.onTransferPaid(d, p, T0);
+  ok('stored reward uses the reference price (10 Test-Pi, price 0.05, average 0.2 = 0.25 FINPI)', near((await rw(d, 'pay:' + p)).amount, 0.25), String((await rw(d, 'pay:' + p)).amount)); MK = null; }
+ok('parameters: 0.5% · ref price 0.01 · merchants only · 7-day claim delay · 7-day ring window · cap 1% of pool', R.RULES.rateBps === 50 && R.RULES.refPrice === 0.01 && R.RULES.merchantOnly && R.RULES.claimDelayMs === 7 * DAY && R.RULES.ringWindowMs === 7 * DAY && R.RULES.poolCapPct === 1 && R.RULES.twapMs === 30 * DAY);
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

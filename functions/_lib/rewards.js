@@ -6,6 +6,7 @@
 export const RULES = {
   rateBps: 50,             // reward = 0.5% of the payment's value, paid in FINPI
   refPrice: 0.01,          // Test-Pi per FINPI: opening price, and the floor used for rewards (selling FINPI into the pool cannot inflate rewards)
+  twapMs: 30 * 86400000,   // rewards use the highest of: pool price, 30-day time-weighted average price, and the floor above
   merchantOnly: true,      // only payments to owner-verified merchants earn
   minPayment: 0.1,         // Test-Pi, smallest eligible payment
   userDaily: 5,            // payment rewards per user per UTC day
@@ -22,19 +23,63 @@ export const RULES = {
   yearStart: Date.UTC(2026, 11, 1)  // programme year 1 starts 1 December 2026 (UTC)
 };
 /* FINPI price and pool depth from Pi Testnet (cached for a minute). Replaceable in tests. */
+/* Time-weighted average price over the last windowMs. events: [{ t, price }] = the pool price right after each pool event.
+   The price in force before the window starts is the last event at or before its start; a pool younger than the window is averaged over its own life. */
+export function twap(events, now, windowMs) {
+  const ev = (events || []).filter((e) => e && e.t <= now && e.price > 0).sort((a, b) => a.t - b.t);
+  if (!ev.length) return null;
+  const start = Math.max(now - (windowMs || RULES.twapMs), ev[0].t);
+  if (now <= start) return ev[ev.length - 1].price;
+  let price = null, t = start, sum = 0;
+  for (const e of ev) {
+    if (e.t <= start) { price = e.price; continue; }
+    if (price == null) price = e.price;
+    sum += price * (e.t - t); t = e.t; price = e.price;
+  }
+  sum += price * (now - t);
+  return sum / (now - start);
+}
+/* FINPI price, pool depth and 30-day average from Pi Testnet (spot cached for a minute, average for ten). Replaceable in tests. */
+const HZ = 'https://api.testnet.minepi.com';
 export const MARKET = {
-  ttl: 60000, at: 0, val: null,
+  ttl: 60000, at: 0, val: null, twapTtl: 600000, twapAt: 0, twapVal: null,
   async read() {
-    const r = await fetch('https://api.testnet.minepi.com/liquidity_pools?reserves=native,FINPI:GCHPVBHZBKHOXOWHKFNTPEPIION63J7PRQLO4CKSSDUW7NPDZGVSJ2K4&limit=1');
+    const r = await fetch(HZ + '/liquidity_pools?reserves=native,FINPI:GCHPVBHZBKHOXOWHKFNTPEPIION63J7PRQLO4CKSSDUW7NPDZGVSJ2K4&limit=1');
     if (!r.ok) return null; const j = await r.json(), p = j && j._embedded && j._embedded.records && j._embedded.records[0]; if (!p) return null;
     let P = 0, F = 0; for (const x of p.reserves) { if (x.asset === 'native') P = Number(x.amount); else F = Number(x.amount); }
-    return F > 0 && P > 0 ? { price: P / F, poolFinpi: F } : null;
+    if (!(F > 0 && P > 0)) return null;
+    return { price: P / F, poolFinpi: F, twap: await this.twap(p.id) };
+  },
+  async history(poolId, now) {
+    const lo = now - RULES.twapMs, out = []; let url = HZ + '/liquidity_pools/' + encodeURIComponent(poolId) + '/effects?order=desc&limit=200', guard = 0;
+    while (url && guard++ < 10) {
+      const r = await fetch(url); if (!r.ok) return null; const j = await r.json(), rec = (j && j._embedded && j._embedded.records) || [];
+      for (const e of rec) {
+        if (!e.liquidity_pool || !e.liquidity_pool.reserves) continue;
+        let P = 0, F = 0; for (const x of e.liquidity_pool.reserves) { if (x.asset === 'native') P = Number(x.amount); else F = Number(x.amount); }
+        if (P > 0 && F > 0) out.push({ t: Date.parse(e.created_at), price: P / F });
+      }
+      if (rec.length < 200) break;
+      const oldest = Date.parse(rec[rec.length - 1].created_at); if (oldest < lo) break;
+      const nx = j._links && j._links.next && j._links.next.href; url = nx && nx.indexOf(HZ + '/') === 0 ? nx : '';
+    }
+    return out.reverse();
+  },
+  async twap(poolId) {
+    if (Date.now() - this.twapAt < this.twapTtl) return this.twapVal;
+    let v = null; try { const h = await this.history(poolId, Date.now()); v = h ? twap(h, Date.now(), RULES.twapMs) : null; } catch (e) { v = null; }
+    this.twapVal = v; this.twapAt = Date.now(); return v;
   },
   async get() { if (Date.now() - this.at < this.ttl) return this.val; try { this.val = await this.read(); } catch (e) { this.val = null; } this.at = Date.now(); return this.val; }
 };
-async function market() { const m = await MARKET.get(); return { price: m ? Math.max(m.price, RULES.refPrice) : RULES.refPrice, cap: m ? m.poolFinpi * RULES.poolCapPct / 100 : RULES.dailyCapFallback }; }
+/* price = pool price with the 0.01 floor (used for redemptions and everything else, unchanged).
+   refPrice = the reward reference: the highest of pool price, 30-day average and the floor, so a falling market never pays out more FINPI per payment. */
+async function market() {
+  const m = await MARKET.get(), spot = m ? Math.max(m.price, RULES.refPrice) : RULES.refPrice;
+  return { price: spot, refPrice: Math.max(spot, m && m.twap > 0 ? m.twap : 0), cap: m ? m.poolFinpi * RULES.poolCapPct / 100 : RULES.dailyCapFallback };
+}
 export async function finpiPrice() { return (await market()).price; }
-export async function rewardFor(value) { const m = await market(); return { amount: Math.floor(Number(value) * RULES.rateBps / 10000 / m.price * 1e7) / 1e7, price: m.price }; }
+export async function rewardFor(value) { const m = await market(); return { amount: Math.floor(Number(value) * RULES.rateBps / 10000 / m.refPrice * 1e7) / 1e7, price: m.refPrice }; }
 const ACTIVE = "status IN ('held', 'pending', 'batched', 'sent', 'claimed', 'removed')";   // counts toward limits and budgets; 'void' does not
 const G_RE = /^G[A-Z2-7]{55}$/;
 const r7 = (n) => Math.round(Number(n) * 1e7) / 1e7;
@@ -152,7 +197,7 @@ async function maybeReferral(d, t, now) {
   const paid = await d.prepare("SELECT COALESCE(SUM(CAST(p.amount AS REAL)), 0) AS s FROM rewards r JOIN transfers p ON p.pid = r.source_pid WHERE r.uid = ? AND r.kind = 'payment' AND r.status <> 'void' AND p.to_uid <> ?").bind(t.from_uid, ref.referrer_uid).first();
   if (paid.s + 1e-9 < RULES.referralMinPaid) return { status: 'waiting' };
   const mm = await d.prepare("SELECT COUNT(*) AS n FROM rewards WHERE uid = ? AND kind = 'referral' AND month = ? AND " + ACTIVE).bind(ref.referrer_uid, monthOf(now)).first();
-  const refAmt = Math.floor(RULES.referralValue / (await market()).price * 1e7) / 1e7;
+  const refAmt = Math.floor(RULES.referralValue / (await market()).refPrice * 1e7) / 1e7;
   let why = mm.n >= RULES.referralMonthly ? 'monthly referral limit reached' : await budgetLeft(d, now, refAmt);
   const ru = await d.prepare('SELECT username FROM users WHERE uid = ?').bind(ref.referrer_uid).first(), addr = await userAddr(d, ref.referrer_uid);
   const id = 'ref:' + t.from_uid;
