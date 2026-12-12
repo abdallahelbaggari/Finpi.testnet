@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.testnet.minepi.com; base-uri 'none'; form-action 'none'">
+<title>FINPI Liquidity Pool · Testnet</title>
+<link rel="icon" href="/icons/favicon-32.png">
+<style>
+:root{--bg:#F4F6FB;--card:#fff;--ink:#0E1A33;--mute:#5B6680;--line:#E2E7F1;--brand:#0B33B8;--ok:#0F8A4B;--bad:#C2362B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--brand);color:#fff;padding:18px 16px;display:flex;align-items:center;gap:12px}
+header img{width:40px;height:40px;border-radius:50%;background:#fff}
+header b{font-size:18px;display:block}header small{opacity:.85}
+main{max-width:620px;margin:0 auto;padding:16px 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mute);font-size:14px}
+.big{font-size:26px;font-weight:700;letter-spacing:-.4px}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);margin-top:8px}
+.foot button{border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:9px;padding:6px 12px;font:600 13px system-ui,sans-serif;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-weight:600}
+td small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+tr:last-child td{border-bottom:0}
+td.full{text-align:left;font-weight:400}
+ol,ul{margin:0;padding-left:20px}
+li{margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:15px system-ui,sans-serif;background:#fff;color:var(--ink)}
+.mono{font:12px ui-monospace,Menlo,Consolas,monospace;word-break:break-all;color:var(--mute)}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+</style>
+</head>
+<body>
+<header><img src="/icons/logo-256.png" alt=""><div><b>FINPI Liquidity Pool</b><small>FinPi Token · Pi Testnet</small></div></header>
+<main>
+
+<div class="card">
+  <h2>Pool now</h2>
+  <table id="pool"></table>
+  <div class="foot"><span id="upd">Loading…</span><button type="button" id="refresh">Refresh</button></div>
+</div>
+
+<div class="card">
+  <h2>Add liquidity</h2>
+  <ol>
+    <li>Decide how much Test-Pi to add. A deposit must include FINPI at the current pool price.</li>
+    <li>Check the illustrative estimate below. It shows what your share could look like after you add.</li>
+    <li>Liquidity provision requires a compatible wallet and supported pool interface. Check the currently available wallet and protocol documentation before taking any action. This guide does not initiate or authorize transactions.</li>
+    <li>Pools may pay part of the 0.30% trading fee on swaps in proportion to a provider's share. Fees are not guaranteed and depend on trading volume, pool share and protocol rules.</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2>Estimate (illustrative)</h2>
+  <div class="sub" style="margin-bottom:8px">Based on the latest available pool data shown above. Not a guaranteed return.</div>
+  <label for="addIn">Test-Pi to add</label>
+  <input id="addIn" type="text" inputmode="decimal" placeholder="Test-Pi">
+  <table id="est"></table>
+</div>
+
+<div class="card">
+  <h2>Before you add</h2>
+  <ul>
+    <li>The price can move after you add. If it moves, the value of your share can be worth less than if you had held both assets separately.</li>
+    <li>Fees depend on trading. If little trading happens, you earn little.</li>
+    <li>A large share of the pool is locked by the project and cannot be withdrawn. The locked figure is shown above.</li>
+    <li>FINPI is a Testnet token. Test-Pi has no guaranteed Mainnet monetary value.</li>
+    <li>Estimates are not guaranteed earnings. Nothing here is a price or profit promise.</li>
+  </ul>
+</div>
+
+<div style="text-align:center;color:#5B6680;font-size:12px;margin-top:18px"><a href="/market.html" style="color:#0B33B8">FINPI Market</a> · <a href="/transparency.html" style="color:#0B33B8">FINPI Transparency</a> · © 2026 FinPi</div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var HORIZON = 'https://api.testnet.minepi.com';
+  var ISSUER = 'GCHPVBHZBKHOXOWHKFNTPEPIION63J7PRQLO4CKSSDUW7NPDZGVSJ2K4';
+  var POOL = '0a4f715eca24fe3736eccaf1990e881b7b2500ff5d7450d08802ff33b7780c64';
+  var LOCKED = 'GCMLFJZGIHN263PHJ3XPP67DOTFEHNX6BSAQUXZZYFM6KWTE3KKJSWYR';
+  var S = null;
+
+  function $(id) { return document.getElementById(id); }
+  function el(t, x) { var e = document.createElement(t); if (x != null) e.textContent = x; return e; }
+  function fmt(x, d) { var n = Number(x); if (!isFinite(n)) return '—'; return n.toLocaleString('en-US', { maximumFractionDigits: d == null ? 2 : d }); }
+  function num(v) { v = String(v || '').replace(/,/g, '').trim(); return /^\d+(\.\d{1,7})?$/.test(v) ? Number(v) : NaN; }
+  function row(tbl, a, sub, b, cls) { var tr = el('tr'), x = el('td'), y = el('td'); x.appendChild(el('b', a)); if (sub) x.appendChild(el('small', sub)); y.textContent = b; if (cls) y.className = cls; tr.appendChild(x); tr.appendChild(y); tbl.appendChild(tr); }
+  async function get(path) { var r = await fetch(HORIZON + path); if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+  function res(list) { var o = { P: 0, F: 0 }; (list || []).forEach(function (x) { if (x.asset === 'native') o.P = Number(x.amount); else if (String(x.asset).indexOf('FINPI:') === 0) o.F = Number(x.amount); }); return o; }
+
+  async function load() {
+    $('upd').textContent = 'Updating…';
+    try {
+      var pool = await get('/liquidity_pools/' + POOL);
+      if (!pool) { S = null; $('pool').innerHTML = ''; $('upd').textContent = 'Pool not found'; return; }
+      S ={ R: res(pool.reserves), shares: Number(pool.total_shares), fee: Number(pool.fee_bp || 30) / 100 };
+      var lockedShares = 0, la = await get('/accounts/' + LOCKED);
+      if (la && la.balances) { la.balances.forEach(function (b) { if (b.liquidity_pool_id === POOL) lockedShares = Number(b.balance); }); }
+      S.locked = lockedShares;
+      paint();
+      $('upd').textContent = 'Pool data as of ' + new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch (e) { $('upd').textContent = 'Not updated: ' + (e.message || e); }
+  }
+
+  function paint() {
+    var R = S.R, t = $('pool'); t.innerHTML = '';
+    row(t, 'FINPI in pool', null, fmt(R.F, 2));
+    row(t, 'Test-Pi in pool', null, fmt(R.P, 2));
+    row(t, 'Price', '1 FINPI, in Test-Pi', R.P > 0 && R.F > 0 ? (R.P / R.F).toFixed(4) : '—');
+    row(t, 'Pool value', 'both sides at the current price', fmt(R.P * 2, 2) + ' Test-Pi');
+    row(t, 'Trading fee', null, (S.fee).toFixed(2) + '%');
+    row(t, 'Pool shares issued', null, fmt(S.shares, 2));
+    row(t, 'Shares locked by the project', null, fmt(S.locked, 2) + ' (' + (S.shares ? (S.locked / S.shares * 100).toFixed(1) : '0') + '%)');
+    var tr = el('tr'), td = el('td'); td.colSpan = 2; td.className = 'full'; td.appendChild(el('div', 'Pool ID')); td.lastChild.className = 'sub'; td.appendChild(el('div', POOL)); td.lastChild.className = 'mono'; tr.appendChild(td); t.appendChild(tr);
+    est();
+  }
+
+  function est() {
+    var e = $('est'); e.innerHTML = ''; if (!S) return;
+    var x = num($('addIn').value);
+    if (!(x > 0)) { var r = el('tr'), c = el('td', 'Enter an amount to see the estimate'); c.className = 'empty'; r.appendChild(c); e.appendChild(r); return; }
+    var R = S.R;
+    if (!(R.P > 0) || !(R.F > 0) || !(S.shares > 0)) { var q = el('tr'), qc = el('td', 'The pool has no liquidity or pool data is missing. No estimate is shown.'); qc.className = 'empty'; q.appendChild(qc); e.appendChild(q); return; }
+    var price = R.P / R.F, needF = x / price, minted = S.shares * x / R.P, share = minted / (S.shares + minted) * 100;
+    row(e, 'FINPI you need to add', 'at the current price', fmt(needF, 2) + ' FINPI');
+    row(e, 'Pool shares you receive', 'about', fmt(minted, 2));
+    row(e, 'Your share of the pool', 'after you add', share.toFixed(2) + '%');
+    row(e, 'Estimated fee share per 1,000 Test-Pi of swap volume', 'illustrative; not guaranteed', fmt(1000 * S.fee / 100 * share / 100, 4) + ' Test-Pi');
+  }
+
+  $('addIn').oninput = est;
+  $('refresh').onclick = load;
+  load(); setInterval(function () { if (!document.hidden) load(); }, 30000);
+})();
+</script>
+</body>
+</html>

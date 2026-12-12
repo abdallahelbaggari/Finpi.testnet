@@ -39,3 +39,7 @@
 /transparency.html
   Cache-Control: no-cache
   X-Robots-Tag: noindex, nofollow
+
+/liquidity.html
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow
