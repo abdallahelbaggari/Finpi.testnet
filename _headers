@@ -43,3 +43,7 @@
 /liquidity.html
   Cache-Control: no-cache
   X-Robots-Tag: noindex, nofollow
+
+/trade.html
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow
