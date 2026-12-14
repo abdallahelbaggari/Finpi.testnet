@@ -47,3 +47,11 @@
 /trade.html
   Cache-Control: no-cache
   X-Robots-Tag: noindex, nofollow
+
+/simulator.html
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow
+
+/release-model.js
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow

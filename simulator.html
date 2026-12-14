@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.testnet.minepi.com; base-uri 'none'; form-action 'none'">
+<title>FINPI Release Simulator · Testnet</title>
+<link rel="icon" href="/icons/favicon-32.png">
+<style>
+:root{--bg:#F4F6FB;--card:#fff;--ink:#0E1A33;--mute:#5B6680;--line:#E2E7F1;--brand:#0B33B8;--ok:#0F8A4B;--bad:#C2362B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--brand);color:#fff;padding:18px 16px;display:flex;align-items:center;gap:12px}
+header img{width:40px;height:40px;border-radius:50%;background:#fff}
+header b{font-size:18px;display:block}header small{opacity:.85}
+main{max-width:620px;margin:0 auto;padding:16px 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mute);font-size:14px}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);margin-top:8px}
+.foot button{border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:9px;padding:6px 12px;font:600 13px system-ui,sans-serif;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+th{font-size:12px;color:var(--mute);font-weight:600}
+td:last-child,th:last-child{text-align:right}
+td:last-child{font-weight:600}
+td small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+tr:last-child td{border-bottom:0}
+table.log td,table.log th{padding:7px 4px}
+table.log td:nth-child(2),table.log th:nth-child(2){text-align:center}
+table.log td:nth-child(3),table.log th:nth-child(3){text-align:right}
+table.log td:last-child,table.log th:last-child{text-align:right;font-weight:400;color:var(--mute);font-size:12px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:15px system-ui,sans-serif;background:#fff;color:var(--ink)}
+.big{font-size:24px;font-weight:700;letter-spacing:-.4px}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+.hi td{font-weight:700;background:#F4F6FB}
+</style>
+</head>
+<body>
+<header><img src="/icons/logo-256.png" alt=""><div><b>FINPI Release Simulator</b><small>Draft policy · Pi Testnet pool data</small></div></header>
+<main>
+
+<div class="card">
+  <div class="sub">Simulation only. No transfer is made. Market levels and thresholds are illustrative and not approved.</div>
+</div>
+
+<div class="card">
+  <h2>Today</h2>
+  <table id="today"></table>
+  <div class="foot"><span id="upd">Loading…</span><button type="button" id="refresh">Refresh</button></div>
+</div>
+
+<div class="card">
+  <h2>Pool size needed for the ceiling</h2>
+  <table id="need"></table>
+</div>
+
+<div class="card">
+  <h2>This pool's history</h2>
+  <table id="sum"></table>
+</div>
+
+<div class="card">
+  <h2>Latest days</h2>
+  <table class="log" id="log"></table>
+</div>
+
+<div class="card">
+  <h2>Calculator (illustrative)</h2>
+  <label for="cF">FINPI in the pool</label>
+  <input id="cF" type="text" inputmode="decimal">
+  <label for="cV">FINPI traded in the last 30 days</label>
+  <input id="cV" type="text" inputmode="decimal">
+  <label for="cB">Backlog available</label>
+  <input id="cB" type="text" inputmode="decimal" value="0">
+  <label for="cL">Market level</label>
+  <select id="cL"><option value="0">0%</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option></select>
+  <table id="calc" style="margin-top:10px"></table>
+</div>
+
+<div class="card">
+  <h2>Parameters (draft)</h2>
+  <table id="par"></table>
+</div>
+
+<div style="text-align:center;color:#5B6680;font-size:12px;margin-top:18px">© 2026 FinPi</div>
+</main>
+<script src="/release-model.js"></script>
+<script>
+(function () {
+  'use strict';
+  var RM = window.ReleaseModel, C = RM.cfg(), DAY = RM.DAY;
+  var HORIZON = 'https://api.testnet.minepi.com';
+  var POOL = '0a4f715eca24fe3736eccaf1990e881b7b2500ff5d7450d08802ff33b7780c64';
+  var S = null;
+
+  function $(id) { return document.getElementById(id); }
+  function el(t, x) { var e = document.createElement(t); if (x != null) e.textContent = x; return e; }
+  function fmt(x, d) { var n = Number(x); if (!isFinite(n)) return '—'; return n.toLocaleString('en-US', { maximumFractionDigits: d == null ? 2 : d }); }
+  function num(v) { v = String(v || '').replace(/,/g, '').trim(); return /^\d+(\.\d{1,7})?$/.test(v) ? Number(v) : NaN; }
+  function row(tbl, a, sub, b, cls) { var tr = el('tr'), x = el('td'), y = el('td'); x.appendChild(el('b', a)); if (sub) x.appendChild(el('small', sub)); y.textContent = b; if (cls) tr.className = cls; tr.appendChild(x); tr.appendChild(y); tbl.appendChild(tr); }
+  function none(tbl, msg) { tbl.innerHTML = ''; var tr = el('tr'), c = el('td', msg); c.className = 'empty'; c.colSpan = 4; tr.appendChild(c); tbl.appendChild(tr); }
+  async function get(path) { var r = await fetch(HORIZON + path); if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+  function res(list) { var o = { P: 0, F: 0 }; (list || []).forEach(function (x) { if (x.asset === 'native') o.P = Number(x.amount); else if (String(x.asset).indexOf('FINPI:') === 0) o.F = Number(x.amount); }); return o; }
+  function lvl(l) { return l.gate ? 'Paused' : Math.round(l.m * 100) + '%'; }
+  function dt(t) { return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+
+  /* Pool events, newest first from Horizon, returned oldest first, with the kind and size of each trade. */
+  async function history() {
+    var out = [], url = '/liquidity_pools/' + POOL + '/effects?order=desc&limit=200', guard = 0, cutoff = Date.now() - 130 * DAY;
+    while (url && guard++ < 30) {
+      var j = await get(url), rec = (j && j._embedded && j._embedded.records) || [];
+      rec.forEach(function (e) { if (e.liquidity_pool && e.liquidity_pool.reserves) { var r = res(e.liquidity_pool.reserves); out.push({ t: Date.parse(e.created_at), type: e.type, P: r.P, F: r.F }); } });
+      if (rec.length < 200) break;
+      if (Date.parse(rec[rec.length - 1].created_at) < cutoff) break;
+      var nx = j._links && j._links.next && j._links.next.href; url = nx ? nx.replace(/^https?:\/\/[^/]+/, '') : '';
+    }
+    out.reverse();
+    var prev = null;
+    out.forEach(function (p) {
+      p.price = p.F > 0 ? p.P / p.F : 0;
+      if (prev && /trade/.test(p.type)) { var dF = prev.F - p.F; p.kind = dF > 0 ? 'buy' : 'sell'; p.fin = Math.abs(dF); }
+      prev = p;
+    });
+    return out.filter(function (p) { return p.F > 0 && p.P > 0; });
+  }
+
+  async function load() {
+    $('upd').textContent = 'Updating…';
+    try {
+      var pool = await get('/liquidity_pools/' + POOL);
+      if (!pool) { S = null; none($('today'), 'No pool found. Nothing to simulate.'); $('need').innerHTML = ''; $('sum').innerHTML = ''; $('log').innerHTML = ''; $('upd').textContent = 'Pool not found'; return; }
+      var h = await history(), now = Date.now(), snaps = RM.buildSnapshots(h, now, C, 90);
+      S = { R: res(pool.reserves), rows: RM.simulate(snaps, C), now: now };
+      paint();
+      $('upd').textContent = 'Data as of ' + new Date(now).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { $('upd').textContent = 'Not updated: ' + (e.message || e); }
+  }
+
+  function paint() {
+    var rows = S.rows, R = S.R, t = $('today'); t.innerHTML = '';
+    if (!rows.length) { none(t, 'No pool activity yet. Nothing to simulate.'); $('need').innerHTML = ''; $('sum').innerHTML = ''; $('log').innerHTML = ''; calc(); return; }
+    var d = rows[rows.length - 1], l = d.lim, s = d.snap;
+    row(t, 'FINPI in pool', null, fmt(R.F, 2));
+    row(t, 'Test-Pi in pool', null, fmt(R.P, 2));
+    row(t, 'FINPI traded, 30 days', null, fmt(s.v30, 2));
+    row(t, 'Market level', d.level.gate || (d.level.count + ' of 4 signals'), lvl(d.level));
+    row(t, 'Market ceiling', null, fmt(l.ceiling, 0));
+    row(t, 'Volume limit', null, fmt(l.volume, 2));
+    row(t, 'Liquidity limit', '1% price impact', fmt(l.liquidity, 2));
+    row(t, 'Backlog available', null, fmt(l.avail, 0));
+    row(t, 'Annual cap remaining', null, fmt(l.annual, 0));
+    row(t, 'Permitted release', l.binding, fmt(l.permitted, 2) + ' FINPI', 'hi');
+    row(t, 'Company', '60%', fmt(d.company, 2));
+    row(t, 'Team', '40%', fmt(d.team, 2));
+
+    var n = $('need'); n.innerHTML = '';
+    row(n, 'Pool FINPI for 2M a day', 'now ' + fmt(R.F, 0), fmt(RM.poolNeeded(C.base, C), 0));
+    row(n, '30-day volume for 2M a day', 'now ' + fmt(s.v30, 0), fmt(RM.volumeNeeded(C.base, C), 0));
+    row(n, 'Pool FINPI for 4M a day', null, fmt(RM.poolNeeded(C.strong, C), 0));
+
+    var tot = 0, zero = 0; rows.forEach(function (x) { tot += x.release; if (x.release === 0) zero++; });
+    var u = $('sum'); u.innerHTML = '';
+    row(u, 'Days simulated', null, String(rows.length));
+    row(u, 'Total simulated release', null, fmt(tot, 2) + ' FINPI');
+    row(u, 'Average a day', 'the ceiling is ' + fmt(C.base, 0), fmt(tot / rows.length, 2) + ' FINPI');
+    row(u, 'Days with no release', null, String(zero));
+    row(u, 'Backlog now', 'limit ' + fmt(C.base * C.carryDays, 0), fmt(d.backlog, 0));
+
+    var g = $('log'); g.innerHTML = '';
+    var hd = el('tr'); ['Day', 'Level', 'Release', 'Limit'].forEach(function (x) { hd.appendChild(el('th', x)); }); g.appendChild(hd);
+    rows.slice(-14).reverse().forEach(function (x) {
+      var tr = el('tr'); tr.appendChild(el('td', dt(x.day) + (x.partial ? ' (so far)' : ''))); tr.appendChild(el('td', lvl(x.level))); tr.appendChild(el('td', fmt(x.release, 2))); tr.appendChild(el('td', x.lim.binding)); g.appendChild(tr);
+    });
+    if (!$('cF').value) { $('cF').value = fmt(R.F, 2).replace(/,/g, ''); $('cV').value = fmt(s.v30, 2).replace(/,/g, ''); }
+    calc();
+  }
+
+  function calc() {
+    var t = $('calc'); t.innerHTML = '';
+    var F = num($('cF').value), V = num($('cV').value), B = num($('cB').value || '0'), m = Number($('cL').value);
+    if (!(F >= 0) || !(V >= 0) || !(B >= 0)) { none(t, 'Enter amounts to see the result'); return; }
+    var lv = { m: m, count: 0, gate: '' };
+    var l = RM.limitsFor({ F: F, v30: V }, lv, C.base + B, C.annualCap, C.allocation, C);
+    row(t, 'Market ceiling', null, fmt(l.ceiling, 0));
+    row(t, 'Volume limit', null, fmt(l.volume, 2));
+    row(t, 'Liquidity limit', '1% price impact', fmt(l.liquidity, 2));
+    row(t, 'Permitted release', l.binding, fmt(l.permitted, 2) + ' FINPI', 'hi');
+    row(t, 'Company', '60%', fmt(l.permitted * C.companyShare, 2));
+    row(t, 'Team', '40%', fmt(l.permitted * (1 - C.companyShare), 2));
+  }
+
+  (function params() {
+    var t = $('par');
+    row(t, 'Normal daily ceiling', null, fmt(C.base, 0));
+    row(t, 'Ceiling in the strongest market', null, fmt(C.strong, 0));
+    row(t, 'Rolling annual cap', '35% of the allocation', fmt(C.annualCap, 0));
+    row(t, 'Company and team allocation', '1.5B and 1B', fmt(C.allocation, 0));
+    row(t, 'Carry-over', 'older amounts expire', C.carryDays + ' days');
+    row(t, 'Volume share', 'of average daily volume', (C.volShare * 100) + '%');
+    row(t, 'Price impact limit', null, (C.impact * 100) + '%');
+  })();
+
+  ['cF', 'cV', 'cB'].forEach(function (id) { $(id).oninput = calc; });
+  $('cL').onchange = calc;
+  $('refresh').onclick = load;
+  load(); setInterval(function () { if (!document.hidden) load(); }, 60000);
+})();
+</script>
+</body>
+</html>
