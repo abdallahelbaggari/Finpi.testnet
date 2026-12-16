@@ -55,3 +55,7 @@
 /release-model.js
   Cache-Control: no-cache
   X-Robots-Tag: noindex, nofollow
+
+/release-policy.js
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow

@@ -38,6 +38,8 @@ a{color:var(--brand)}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
 #log{font:12.5px ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}
 .hide{display:none}
+#zBanner{border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;margin-bottom:14px;background:#FDECEA;border:1px solid #F3B8B1;color:var(--bad)}
+button.stop{background:var(--bad)}
 #libBar{border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px;background:#FFF7E6;border:1px solid #F2D49B;word-break:break-all}
 #libBar.ok{background:#E8F6EE;border-color:#A9DDBF;color:var(--ink)}#libBar.bad{background:#FDECEA;border-color:#F3B8B1;color:var(--ink)}
 #pv{position:fixed;inset:0;background:rgba(14,26,51,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
@@ -52,6 +54,7 @@ a{color:var(--brand)}
 <main>
 
 <div id="libBar">Checking the token library…</div>
+<div id="zBanner" class="hide"></div>
 
 <div class="card" id="cDash">
   <h2>Allocation</h2>
@@ -178,6 +181,46 @@ a{color:var(--brand)}
   <button id="xGo" disabled>Review vesting locks</button>
 </div>
 
+<div class="card" id="cT">
+  <h2><span class="n">7</span>Release rehearsal</h2>
+  <p class="note">Rehearses a release from the Release Authority wallet to the combined Company &amp; Team Treasury wallet: one payment, signed with the source wallet's key from paper. The 60% company and 40% team shares are recorded in the rehearsal record below, not as separate payments. The rehearsal record is kept in this browser only; it is not an accounting ledger and does not feed the release calculation. The amount cannot exceed the release capacity. The user rewards and the liquidity reserve are never used.</p>
+  <h2 style="font-size:15px">Emergency pause</h2>
+  <table id="zPause"></table>
+  <label for="zPauseWhy">Reason</label>
+  <input id="zPauseWhy" type="text" autocomplete="off" maxlength="120">
+  <div class="row"><button class="stop" id="zPauseBtn">Pause releases</button></div>
+  <div id="zResBox" class="hide">
+    <label class="chk"><input type="checkbox" id="zResOk"> I am the authorised founder and confirm that releases may resume</label>
+    <div class="row"><button id="zResBtn" disabled>Resume releases</button></div>
+  </div>
+  <p class="note">Pausing blocks every new release at once. A transaction already submitted is not cancelled and keeps its real status below. Resuming needs the Release Authority wallet loaded in this session and the confirmation above. On Testnet this control lives in this browser only: it is not tamper-proof or permanent. On Mainnet the pause must be enforced where transactions are authorised.</p>
+  <table id="zTbl"></table>
+  <label for="zSecIn">Release Authority wallet secret key</label>
+  <input id="zSecIn" type="password" autocomplete="off" spellcheck="false" placeholder="S…">
+  <button class="alt" id="zLoad">Load</button>
+  <label for="zTr">Company &amp; Team Treasury wallet address</label>
+  <input id="zTr" type="text" autocomplete="off" spellcheck="false" placeholder="G…">
+  <div class="row"><button class="alt" id="zDes">Designate this wallet</button><button class="alt" id="zDesChg">Change designation</button></div>
+  <label class="chk" id="zDesOkW"><input type="checkbox" id="zDesOk"> I confirm the receiving wallet may change (releases must be paused and none Pending or Unknown)</label>
+  <p class="note" id="zDesNote"></p>
+  <div class="row"><button class="alt" id="zMake">Create rehearsal treasury wallet</button></div>
+  <div id="zBox" class="hide">
+    <label>Rehearsal treasury wallet</label>
+    <div class="mono" id="zTrPub"></div>
+    <div class="mono secret" id="zTrSec"></div>
+    <label class="chk"><input type="checkbox" id="zWrote"> Secret key written on paper and checked</label>
+    <div class="row"><button id="zMakeGo" disabled>Review wallet creation</button><button class="alt" id="zMakeNo">Cancel</button></div>
+  </div>
+  <label for="zAmt">FINPI to release</label>
+  <input id="zAmt" type="text" inputmode="decimal">
+  <div class="row"><button id="zGo" disabled>Review release</button><button class="alt" id="zRef">Recalculate</button><button class="alt" id="zCopy">Copy release record</button></div>
+  <h2 style="margin-top:16px;font-size:15px">Release transactions</h2>
+  <table id="zReg"></table>
+  <p class="note">Pending: submitted, not yet confirmed. Confirmed: verified successful on the ledger; only then is the rehearsal record credited, once. Failed: verified unsuccessful. Unknown: the result cannot be established now. Pending and Unknown use no capacity or entitlement, and a new release is blocked until each one is Confirmed or Failed. Nothing is ever resubmitted automatically. Reconciliation: press Check status on the entry, which looks the transaction hash up on the ledger. Confirmed credits the record once. Failed means the ledger recorded it as unsuccessful. A transaction that is not found stays Unknown: not being found never makes it Failed, and a new release stays blocked. If it stays Unknown, check the hash in the block explorer; how an Unknown release is finally resolved is not decided. The register is kept in this browser; a reload turns Pending into Unknown.</p>
+  <h2 style="margin-top:16px;font-size:15px">Rehearsal record (confirmed releases, not an accounting ledger)</h2>
+  <table id="zLed"></table>
+</div>
+
 <div class="card">
   <h2>Activity</h2>
   <div id="log">—</div>
@@ -194,6 +237,8 @@ a{color:var(--brand)}
   </div>
 </div>
 
+<script src="/release-policy.js"></script>
+<script src="/release-model.js"></script>
 <script>
 (function () {
   'use strict';
@@ -394,10 +439,11 @@ a{color:var(--brand)}
       signers.forEach(function (k) { tx.sign(k); });
       if (opt.beforeSubmit && !(await opt.beforeSubmit(tx))) { log(label + ' · not sent', 'bad'); busy = false; repaint(); return { ok: false, cancelled: true }; }
       var hx = tx.hash().toString('hex');
+      if (opt.onSubmit) opt.onSubmit(hx, tx);
       log(label + '… · ' + hx);
       var res = await server.submitTransaction(tx);
       log(label + ' · done · ' + res.hash, 'ok'); sessRecords.push({ label: label, hash: res.hash });
-      result = { ok: true, hash: res.hash };
+      result = { ok: true, hash: res.hash, status: 'confirmed' };
     } catch (e) {
       var ex = e && e.response && e.response.data && e.response.data.extras;
       var rc = ex && ex.result_codes, onLedger = null;
@@ -405,10 +451,12 @@ a{color:var(--brand)}
         await new Promise(function (ok) { setTimeout(ok, 6000); });
         try { var lr = await fetch(HORIZON + '/transactions/' + hx); if (lr.status === 404) onLedger = 'absent'; else if (lr.ok) { var lj = await lr.json(); onLedger = lj.successful ? 'success' : 'failed'; } } catch (e2) {}
       }
-      if (onLedger === 'success') { log(label + ' · done · ' + hx, 'ok'); sessRecords.push({ label: label, hash: hx }); busy = false; await loadDash(); return { ok: true, hash: hx }; }
+      if (onLedger === 'success') { log(label + ' · done · ' + hx, 'ok'); sessRecords.push({ label: label, hash: hx }); busy = false; await loadDash(); return { ok: true, hash: hx, status: 'confirmed' }; }
       var why = rc ? JSON.stringify(rc) : (e.message || e);
       log(label + ' · failed · ' + why + ' · ledger: ' + (onLedger === 'failed' ? 'recorded as failed' : onLedger === 'absent' ? 'not recorded' : 'unknown') + (hx ? ' · ' + hx : ''), 'bad');
-      result = { ok: false, codes: rc, hash: hx, onLedger: onLedger };
+      // Failed = verified unsuccessful: result codes from the network, or the ledger records it as failed.
+      // Unknown = anything else. A missing record (404), a timeout or the browser clock never makes a transaction Failed.
+      result = { ok: false, codes: rc, hash: hx, onLedger: onLedger, status: !hx ? 'notsent' : (rc || onLedger === 'failed') ? 'failed' : 'unknown' };
     }
     busy = false; await loadDash(); return result;
   }
@@ -819,7 +867,310 @@ a{color:var(--brand)}
   };
 
 
-  paintDash(); paintS(); loadDash().then(rOverview); loadLib().then(function () { loadDash().then(function () { poolLoad(); }); });
+
+  /* ---------- 7. release rehearsal: one transfer from the Release Authority wallet to the combined Company & Team Treasury wallet.
+     The 60:40 split is an rehearsal record entry after the confirmed transfer, never a second payment. ---------- */
+  var RMOD = window.ReleaseModel, Z = { pre: '', kp: null, calc: null, acc: {}, kps: null, tx: [], err: '', feeStatus: 'ESTIMATED', h: null, readAt: 0, fee: 0.003, pause: { paused: false, reason: '', at: 0 }, wallet: null, appr: null, hold: false };
+  var KREG = 'finpi_testnet_release_register_v1', KPAU = 'finpi_testnet_release_pause_v1', KWAL = 'finpi_testnet_release_wallet_v1', RPOL = window.ReleasePolicy;
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function fb(b, d) { return RMOD.fmtBase(b, d == null ? 2 : d); }
+  function when(t) { return t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'; }
+  function ago(ms) { var m = Math.floor(ms / 60000); if (m < 1) return 'under a minute ago'; if (m < 120) return m + ' min ago'; var h = Math.floor(m / 60); if (h < 48) return h + ' h ago'; return Math.floor(h / 24) + ' days ago'; }
+  var STATUS = { pending: 'Pending', confirmed: 'Confirmed', failed: 'Failed', unknown: 'Unknown' };
+
+  /* ---- emergency pause (session control on Testnet; see the note on the page) ---- */
+  (function () { var o = lsGet(KPAU); if (o) { try { var p = JSON.parse(o); if (p && p.paused) Z.pause = { paused: true, reason: String(p.reason || ''), at: Number(p.at) || 0 }; } catch (e) {} } })();
+  function pauseNow() {   // also honours a pause set in another tab of this browser
+    if (!Z.pause.paused) { var o = lsGet(KPAU); if (o) { try { var p = JSON.parse(o); if (p && p.paused) Z.pause = { paused: true, reason: String(p.reason || ''), at: Number(p.at) || 0 }; } catch (e) {} } }
+    return Z.pause;
+  }
+  function pauseSave() { lsSet(KPAU, JSON.stringify(Z.pause)); }
+
+  /* ---- release register: one entry per submitted transaction, keyed by its hash; amounts are integer base units ---- */
+  function regSave() { lsSet(KREG, JSON.stringify(Z.tx.map(function (e) { return Object.assign({}, e, { amt: e.amt.toString(), co: e.co.toString(), te: e.te.toString() }); }))); }
+  (function () {
+    var o = lsGet(KREG); if (!o || !RMOD) return;
+    try {
+      Z.tx = JSON.parse(o).map(function (e) { e.amt = BigInt(e.amt); e.co = BigInt(e.co); e.te = BigInt(e.te); return e; });
+      Z.tx.forEach(function (e) { if (e.status === 'pending') { e.status = 'unknown'; e.hist.push({ t: Date.now(), s: 'unknown', n: 'Page reloaded before the result was known' }); } });
+      regSave();
+    } catch (err) { Z.tx = []; }
+  })();
+  function zUnresolved() { return Z.tx.filter(function (e) { return e.status === 'pending' || e.status === 'unknown'; }); }
+  function zSet(e, s, n) { if (e.status === 'confirmed' || e.status === 'failed') return; e.status = s; e.hist.push({ t: Date.now(), s: s, n: n || '' }); regSave(); }   // Confirmed and Failed are final
+  function zCredit(e) {   // the ledger is credited once, and only for a Confirmed transaction
+    if (e.credited || e.status !== 'confirmed') return;
+    e.credited = true; regSave();
+    RECORDS.push({ label: 'Release rehearsal ' + e.day + ': ' + fb(e.amt, 7) + ' FINPI to the treasury wallet (record: company ' + fb(e.co, 7) + ', team ' + fb(e.te, 7) + ')', hash: e.hash });
+    paintDash();
+  }
+  async function zCheck(e) {
+    if (e.status !== 'pending' && e.status !== 'unknown') return;
+    try {
+      var r = await fetch(HORIZON + '/transactions/' + e.hash);
+      if (r.status === 404) {
+        // Not found is not a result. The status stays as it is, and the reservation stays held. The ledger's own clock is noted as evidence only.
+        var note = 'Not found on the ledger. This does not make it Failed';
+        try { var lg = await fetch(HORIZON + '/ledgers?order=desc&limit=1'); if (lg.ok) { var lgj = await lg.json(), lr0 = lgj && lgj._embedded && lgj._embedded.records && lgj._embedded.records[0]; if (lr0 && lr0.closed_at && Date.parse(lr0.closed_at) > e.exp) note += '; the latest ledger closed after its time limit (evidence only; how to resolve it is not decided)'; else note += '; its time limit may not have passed on the ledger'; } } catch (xl) {}
+        e.hist.push({ t: Date.now(), s: e.status, n: note }); regSave();
+      } else if (r.ok) {
+        var j = await r.json();
+        if (j.successful) { zSet(e, 'confirmed', 'Verified successful on the ledger'); zCredit(e); } else zSet(e, 'failed', 'Recorded on the ledger as unsuccessful');
+      } else { e.hist.push({ t: Date.now(), s: e.status, n: 'Ledger lookup returned HTTP ' + r.status }); regSave(); }
+    } catch (x) { e.hist.push({ t: Date.now(), s: e.status, n: 'Could not reach the ledger' }); regSave(); }
+    zPaint();
+  }
+
+  /* ---- combined receiving wallet: designated once and locked. The policy value (Undecided, empty) would override; code never fills it in ---- */
+  (function () { var o = lsGet(KWAL); if (o) { try { var w = JSON.parse(o); if (w && /^G[A-Z2-7]{55}$/.test(w.addr)) Z.wallet = { addr: w.addr, at: Number(w.at) || 0 }; } catch (e) {} } })();
+  function zDest() { var pw = RPOL && RPOL.identity.combinedWallet.v; return pw || (Z.wallet ? Z.wallet.addr : ''); }
+  function zDesigned() { return !!zDest(); }
+  function zAddr(v) { v = String(v || '').trim(); return S && S.StrKey.isValidEd25519PublicKey(v) ? v : ''; }
+  async function zGet(p) { var r = await fetch(HORIZON + p); if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+  /* the calculation is rerun on every paint from the last successful read, so the data age (freshness) is always current */
+  function zCompute(asRead) {
+    if (!Z.h || !RMOD) { Z.calc = null; return; }
+    // the accrual (Proposed, not approved, inactive in the policy) is switched on here as a rehearsal scenario only; the backlog cap stays off
+    var now = Date.now(), c = RMOD.cfg({ fee: Z.fee, flags: { pause: pauseNow().paused }, accrualActive: true });
+    var rows = RMOD.simulate(RMOD.buildSnapshots(Z.h, now, c, 90, asRead ? 0 : Math.max(0, now - Z.readAt)), c);
+    Z.calc = rows.length ? { d: rows[rows.length - 1], c: c, at: now } : null;
+  }
+  async function zRefresh(keepAmount) {
+    if (!S || !RMOD) { zPaint(); return; }
+    poolAsset(); Z.err = '';
+    try {
+      var now = Date.now(), pr = await zGet('/liquidity_pools/' + pool.id);
+      if (!pr) throw new Error('Pool not found');
+      var ff = RMOD.feeFrom(pr, RMOD.cfg());
+      var h = await RMOD.loadHistory(zGet, pool.id, now, { issuer: ISSUER });
+      // a successful, verified read: the pool was found and read with the exact FINPI asset
+      Z.h = h; Z.readAt = now; Z.fee = ff.fee; Z.feeStatus = ff.status;
+      zCompute();
+      // an amount the page filled in follows each recalculation (capacity moves slightly as the data ages); an amount the user typed is never changed
+      if (Z.calc && keepAmount !== true && !Z.hold) { var cur = $('zAmt').value; if (!cur || cur === Z.pre) { Z.pre = RMOD.fromBase(Z.calc.d.release); $('zAmt').value = Z.pre; } }
+    } catch (e) { Z.err = e.message || String(e); zCompute(); }
+    var ids = [Z.kp && Z.kp.publicKey(), zDest() || zAddr($('zTr').value)].filter(Boolean);
+    for (var i = 0; i < ids.length; i++) { try { Z.acc[ids[i]] = await acct(ids[i]); } catch (e2) {} }
+    zPaint();
+  }
+  function zState() {
+    var st = { ok: false, why: '' }, calc = Z.calc;
+    var P = calc ? calc.d.release : 0n, amt = RMOD ? RMOD.parseBase($('zAmt').value) : null, tr = zDest();
+    st.P = P; st.amt = amt; st.tr = tr;
+    if (amt !== null && amt > 0n && calc) { var sp = RMOD.split(amt, calc.c); st.coAmt = sp.company; st.teAmt = sp.team; }
+    if (!RMOD) { st.why = 'The release model did not load'; return st; }
+    var pz = pauseNow(); if (pz.paused) { st.why = 'Releases are paused' + (pz.reason ? ': ' + pz.reason : ''); return st; }
+    if (zUnresolved().length) { st.why = 'A previous release is still Pending or Unknown. Check its status first'; return st; }
+    if (!Z.kp) { st.why = 'Load the Release Authority wallet'; return st; }
+    if (Z.err) { st.why = 'The latest data read failed (' + Z.err + '). Recalculate before releasing'; return st; }
+    if (!calc) { st.why = 'No pool activity to calculate from'; return st; }
+    if (calc.d.lim.gate) { st.why = 'Release blocked: ' + calc.d.lim.gate; return st; }
+    if (!(P > 0n)) { st.why = 'The release capacity is 0 today'; return st; }
+    if (!tr) { st.why = 'Designate the combined receiving wallet first (not yet designated)'; return st; }
+    var src = Z.kp.publicKey(), bad = [src, ISSUER, DEDICATED, PI_WALLET];
+    if (bad.indexOf(tr) >= 0) { st.why = 'The treasury wallet cannot be the source, issuer, dedicated distributor or everyday wallet'; return st; }
+    if (!Z.acc[tr] || !line(Z.acc[tr])) { st.why = 'The treasury wallet needs an active account with the FINPI line'; return st; }
+    if (amt === null || !(amt > 0n)) { st.why = 'Enter the FINPI amount (up to 7 decimals)'; return st; }
+    if (amt > P) { st.why = 'The amount is above the release capacity'; return st; }
+    var sa = Z.acc[src], sl = line(sa);
+    if (!sa || !sl) { st.why = 'The source wallet has no FINPI line'; return st; }
+    var bal = RMOD.parseBase(sl.balance);
+    if (bal === null || bal < amt) { st.why = 'The source wallet holds less FINPI than this amount'; return st; }
+    if (available(sa) < 0.1) { st.why = 'The source wallet needs a little more Test-Pi for the fee'; return st; }
+    st.ok = true; return st;
+  }
+  function zPaint() {
+    var t = $('zTbl'); if (!t) return; t.innerHTML = '';
+    zCompute();
+    // capacity shrinks slightly as the data ages: an amount the page filled in follows it; an amount the user typed is never changed
+    if (Z.calc && Z.pre && !Z.hold && $('zAmt').value === Z.pre) { Z.pre = RMOD.fromBase(Z.calc.d.release); $('zAmt').value = Z.pre; }
+    var calc = Z.calc, d = calc && calc.d, st = zState(), pz = pauseNow(), nowT = Date.now();
+    // emergency pause
+    var pt = $('zPause'); pt.innerHTML = '';
+    row(pt, 'Releases', pz.paused ? 'No new release can be submitted' : 'New releases can be submitted after review', pz.paused ? 'Paused' : 'Active', pz.paused ? 'bad' : 'ok');
+    if (pz.paused) { row(pt, 'Reason', null, pz.reason || '—'); row(pt, 'Paused at', null, when(pz.at)); }
+    $('zPauseBtn').classList.toggle('hide', pz.paused); $('zPauseWhy').classList.toggle('hide', pz.paused); document.querySelector('label[for="zPauseWhy"]').classList.toggle('hide', pz.paused);
+    $('zResBox').classList.toggle('hide', !pz.paused);
+    $('zResBtn').disabled = !(pz.paused && Z.kp && $('zResOk').checked);
+    var bn = $('zBanner'); bn.classList.toggle('hide', !pz.paused); bn.textContent = pz.paused ? 'Releases paused' + (pz.reason ? ' · ' + pz.reason : '') + ' · ' + when(pz.at) : '';
+    // receiving wallet designation
+    var des = zDest(), polPinned = !!(RPOL && RPOL.identity.combinedWallet.v);
+    if (des) $('zTr').value = des;
+    $('zTr').disabled = !!des;
+    $('zDes').classList.toggle('hide', !!des); $('zDesChg').classList.toggle('hide', !des || polPinned); $('zDesOkW').classList.toggle('hide', !des || polPinned);
+    $('zDes').disabled = !zAddr($('zTr').value);
+    $('zDesChg').disabled = !(des && pz.paused && !zUnresolved().length && $('zDesOk').checked);
+    $('zDesNote').textContent = des ? 'Designated' + (Z.wallet && !polPinned ? ' ' + when(Z.wallet.at) : '') + '. Releases go only to this address. Changing it needs a pause, no Pending or Unknown release, and the confirmation above.' : 'Not designated. Enter the combined Company & Team wallet address and press Designate. No release can be prepared until then.';
+    // calculation
+    row(t, 'Policy version', 'frozen policy · SHA-256', RMOD.policyHash().slice(0, 16) + '…');
+    row(t, 'Accrual', 'Proposed, not approved, inactive in the policy; on here as a rehearsal scenario. Backlog cap not applied', fb(calc_c().accrual, 0) + ' a day');
+    row(t, 'Release Authority wallet', Z.kp ? Z.kp.publicKey() : null, Z.kp ? 'Loaded' : 'Not loaded', Z.kp ? 'ok' : 'warn');
+    if (Z.readAt) {
+      var age = nowT - Z.readAt;
+      row(t, 'Last successful data read', 'pool and FINPI asset verified on Horizon', when(Z.readAt) + ' · ' + ago(age), Z.err ? 'warn' : '');
+      row(t, 'Data freshness', 'age of the data read · threshold ' + calc_c().staleDays + ' days (Proposed)', d && d.st.gate === 'Market data not recent' ? 'Not recent' : d ? fmt(d.st.fresh, 2) : '—', d && d.st.gate === 'Market data not recent' ? 'warn' : '');
+      if (d && d.snap.eventAge != null) row(t, 'Last pool activity', 'informational; a quiet market is not stale data', ago(d.snap.eventAge));
+    }
+    if (Z.err) row(t, 'Latest data read', Z.err, 'Failed', 'warn');
+    if (d) {
+      var l = d.lim;
+      row(t, 'Recommendation', d.rec.why, d.rec.k, d.rec.k === 'SUSPEND' ? 'warn' : '');
+      row(t, 'Market strength (S)', 'provisional' + (d.st.gate ? ' · ' + d.st.gate : ''), fmt(d.st.S, 3));
+      row(t, 'Eligible backlog (B)', 'accrued on earlier days', fb(l.B));
+      row(t, 'Market capacity (M)', 'volume ' + fmt(l.V) + ' · liquidity ' + fmt(l.L) + ' · fee ' + Z.feeStatus, fb(l.M));
+      row(t, 'Annual allowance (A)', 'Undecided', 'Not active');
+      row(t, 'Remaining allocation (W)', null, fb(l.W, 0));
+      row(t, 'Governance limit (G)', 'Undecided', calc.c.governanceLimit == null ? 'None set' : fb(calc.c.governanceLimit));
+      row(t, 'Release capacity (R)', l.binding, fb(st.P, 7) + ' FINPI', st.P > 0n ? 'ok' : 'warn');
+      row(t, 'Obligations check', 'user rewards and merchant commitments', 'UNAVAILABLE');
+    } else row(t, 'Release capacity (R)', Z.err || 'Not calculated yet', '—', 'warn');
+    if (st.coAmt > 0n || st.teAmt > 0n) { row(t, 'Rehearsal record: company', '60%', fb(st.coAmt, 7) + ' FINPI'); row(t, 'Rehearsal record: team', '40%', fb(st.teAmt, 7) + ' FINPI'); }
+    row(t, 'Status', st.ok ? 'One payment to the treasury wallet' : st.why, st.ok ? 'Ready to review' : 'Not ready', st.ok ? 'ok' : 'warn');
+    $('zGo').disabled = busy || !st.ok;
+    // register
+    var rg = $('zReg'); rg.innerHTML = '';
+    if (!Z.tx.length) row(rg, 'No release submitted yet', null, '—');
+    Z.tx.slice().reverse().forEach(function (e) {
+      var right = el('span'); right.appendChild(el('span', STATUS[e.status], e.status === 'confirmed' ? 'ok' : e.status === 'failed' ? 'bad' : 'warn'));
+      if (e.status === 'pending' || e.status === 'unknown') { right.appendChild(document.createElement('br')); var bt = el('button', 'Check status'); bt.className = 'alt'; bt.onclick = function () { zCheck(e); }; right.appendChild(bt); }
+      var sub = el('span'); sub.appendChild(document.createTextNode(short(e.hash) + ' · ')); sub.appendChild(link(EXPLORER_TX + e.hash, 'explorer'));
+      sub.appendChild(document.createTextNode(' · ' + (e.credited ? 'record credited' : 'not credited') + ' · ' + e.hist.map(function (x) { return STATUS[x.s] + ' ' + new Date(x.t).toLocaleTimeString() + (x.n ? ' (' + x.n + ')' : ''); }).join(' → ')));
+      row(rg, e.day + ' · ' + fb(e.amt, 7) + ' FINPI', sub, right);
+    });
+    // rehearsal record: confirmed and credited only
+    var g = $('zLed'); g.innerHTML = '';
+    var cred = Z.tx.filter(function (e) { return e.credited; });
+    if (!cred.length) row(g, 'No confirmed release yet', null, '—');
+    else {
+      var co = 0n, te = 0n; cred.forEach(function (e) { co += e.co; te += e.te; row(g, e.day + ' · ' + fb(e.amt, 7) + ' FINPI', 'company ' + fb(e.co, 7) + ' · team ' + fb(e.te, 7), 'Confirmed'); });
+      row(g, 'Total credited', 'company ' + fb(co, 7) + ' · team ' + fb(te, 7), fb(co + te, 7) + ' FINPI', 'ok');
+    }
+  }
+  function calc_c() { return (Z.calc && Z.calc.c) || RMOD.cfg(); }
+  $('zLoad').onclick = async function () {
+    try { var kp = keyFrom($('zSecIn').value); } catch (e) { $('zSecIn').value = ''; return log(e.message, 'bad'); }
+    $('zSecIn').value = '';
+    if (kp.publicKey() === DEDICATED || kp.publicKey() === dedPub()) return log('The dedicated distributor holds the user rewards and the liquidity reserve. It is not used for this release.', 'bad');
+    Z.kp = kp; log('Release Authority wallet loaded: ' + kp.publicKey()); await zRefresh();
+  };
+  $('zTr').onchange = function () { if (!zDesigned()) zRefresh(); }; $('zTr').oninput = function () { if (!zDesigned()) zPaint(); }; $('zDesOk').onchange = zPaint; $('zAmt').oninput = zPaint;
+  $('zDes').onclick = function () {
+    var a = zAddr($('zTr').value); if (!a || zDesigned()) return;
+    var bad = [Z.kp && Z.kp.publicKey(), ISSUER, DEDICATED, PI_WALLET, dedPub()]; if (bad.indexOf(a) >= 0) return log('That address cannot be the receiving wallet (source, issuer, dedicated distributor or everyday wallet).', 'bad');
+    Z.wallet = { addr: a, at: Date.now() }; lsSet(KWAL, JSON.stringify(Z.wallet)); log('Combined receiving wallet designated: ' + a, 'ok'); zRefresh();
+  };
+  $('zDesChg').onclick = function () {
+    if (!zDesigned() || !pauseNow().paused || zUnresolved().length || !$('zDesOk').checked) return;
+    Z.wallet = null; lsSet(KWAL, ''); $('zDesOk').checked = false; $('zTr').disabled = false; $('zTr').value = ''; log('Receiving wallet designation cleared. Enter and designate the new address.', 'bad'); zPaint();
+  }; $('zRef').onclick = zRefresh; $('zResOk').onchange = zPaint;
+  $('zPauseBtn').onclick = function () {
+    Z.pause = { paused: true, reason: $('zPauseWhy').value.trim().slice(0, 120) || 'No reason given', at: Date.now() };
+    pauseSave(); $('zPauseWhy').value = ''; log('Releases paused: ' + Z.pause.reason, 'bad'); zPaint();
+  };
+  $('zResBtn').onclick = function () {
+    if (!Z.kp || !$('zResOk').checked) return;
+    Z.pause = { paused: false, reason: '', at: 0 }; pauseSave(); $('zResOk').checked = false; log('Releases resumed by the founder.', 'ok'); zPaint();
+  };
+  $('zGo').onclick = async function () {
+    if (!Z.kp || busy) return; $('zGo').disabled = true;
+    await loadDash(); await zRefresh();
+    var st = zState(); if (!st.ok) { log('Not sent: ' + st.why, 'bad'); return zPaint(); }
+    var A = new S.Asset(CODE, ISSUER), d = Z.calc.d, day = new Date().toISOString().slice(0, 10), amtS = RMOD.fromBase(st.amt), entry = null;
+    // an approval bound to this exact payment: single use, short lived. It is checked against the signed transaction before it is sent.
+    var appr = { id: [].map.call(crypto.getRandomValues(new Uint8Array(8)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''), amt: st.amt, dest: st.tr, code: CODE, issuer: ISSUER, net: PASS, policy: RMOD.policyHash(), src: Z.kp.publicKey(), issued: Date.now(), expires: Date.now() + 300000, used: false };
+    Z.appr = appr; Z.hold = true;   // the amount stays as approved while signing
+    var ops = [S.Operation.payment({ destination: st.tr, asset: A, amount: amtS })];
+    var r = await send(Z.kp, ops, [Z.kp], 'Release rehearsal ' + day + ': ' + fb(st.amt, 7) + ' FINPI to the treasury wallet', {
+      expect: 'One payment of ' + fb(st.amt, 7) + ' FINPI to the Company & Team Treasury wallet. Rehearsal record after confirmation: company ' + fb(st.coAmt, 7) + ' FINPI, team ' + fb(st.teAmt, 7) + ' FINPI. The release capacity is ' + fb(st.P, 7) + ' FINPI (' + d.lim.binding + '). Approval ' + appr.id + ' · policy ' + appr.policy.slice(0, 12) + ' · single use. Nothing else moves.',
+      // checked again after signing, immediately before submission: a pause, or an unresolved earlier release, stops it here
+      beforeSubmit: async function (tx) {
+        var no = function (m) { log('Release not sent: ' + m, 'bad'); return false; };
+        if (appr.used) return no('this approval was already used');
+        appr.used = true;   // single use: spent before anything is submitted
+        if (Date.now() > appr.expires) return no('the approval expired. Review the release again');
+        var pz = pauseNow(); if (pz.paused) return no('releases are paused' + (pz.reason ? ' (' + pz.reason + ')' : ''));
+        if (zUnresolved().length) return no('a previous release is still Pending or Unknown');
+        // the signed transaction must be exactly what was approved
+        var ops = (tx && tx.operations) || [], o = ops[0];
+        if (tx && tx.networkPassphrase && tx.networkPassphrase !== appr.net) return no('the transaction is for a different network');
+        if (ops.length !== 1 || !o || o.type !== 'payment') return no('the transaction does not contain exactly one payment');
+        if (o.destination !== appr.dest || zDest() !== appr.dest) return no('the destination is not the designated receiving wallet');
+        if (!o.asset || o.asset.code !== appr.code || o.asset.issuer !== appr.issuer) return no('the asset is not FINPI');
+        if (RMOD.parseBase(String(o.amount)) !== appr.amt) return no('the amount differs from the approved amount');
+        if (o.source && o.source !== appr.src) return no('the payment source differs from the approved source');
+        if (RMOD.policyHash() !== appr.policy) return no('the policy version changed');
+        // the market is read again now: the approved amount must still be within the release capacity on fresh, verified data
+        await zRefresh(true); zCompute(true);
+        if (Z.err || !Z.readAt || Date.now() - Z.readAt > 60000) return no('the market data could not be read again just now (' + (Z.err || 'no recent read') + ')');
+        var s2 = zState();
+        if (!s2.ok) return no(s2.why);
+        if (s2.amt !== appr.amt || s2.tr !== appr.dest) return no('the amount or destination changed');
+        if (appr.amt > s2.P) return no('the release capacity is now ' + fb(s2.P, 7) + ' FINPI, below the approved amount');
+        return true;
+      },
+      onSubmit: function (hx, tx) {
+        var mt = tx && tx.timeBounds && Number(tx.timeBounds.maxTime);
+        entry = Z.tx.filter(function (e) { return e.hash === hx; })[0];
+        if (entry) return;   // the same transaction is never registered twice
+        entry = { hash: hx, day: day, amt: st.amt, tr: st.tr, co: st.coAmt, te: st.teAmt, status: 'pending', credited: false, exp: ((mt > 0 ? mt : Math.floor(Date.now() / 1000) + 300) + 60) * 1000, hist: [{ t: Date.now(), s: 'pending', n: 'Submitted' }] };
+        Z.tx.push(entry); regSave(); zPaint();
+      }
+    });
+    // only a Confirmed transaction credits the ledger (once); Failed credits nothing; Unknown waits for reconciliation and is never resubmitted
+    if (entry) {
+      if (r.status === 'confirmed') { zSet(entry, 'confirmed', 'Verified successful'); zCredit(entry); }
+      else if (r.status === 'failed') zSet(entry, 'failed', r.codes ? JSON.stringify(r.codes) : r.onLedger === 'failed' ? 'Recorded on the ledger as unsuccessful' : 'Time limit passed with no record on the ledger');
+      else zSet(entry, 'unknown', 'The result could not be established');
+    }
+    Z.hold = false; Z.appr = null;
+    await zRefresh();
+  };
+  $('zCopy').onclick = function () {
+    var d = Z.calc && Z.calc.d; if (!d) return log('Nothing to copy yet.', 'bad');
+    var l = d.lim, pz = pauseNow(), L = ['FINPI release rehearsal · ' + new Date().toISOString(), 'Network: ' + PASS,
+      'Emergency pause: ' + (pz.paused ? 'PAUSED · ' + (pz.reason || '—') + ' · ' + when(pz.at) : 'active (releases allowed)'),
+      'Last successful data read: ' + when(Z.readAt) + ' · freshness ' + (d.st.gate === 'Market data not recent' ? 'not recent' : fmt(d.st.fresh, 2)),
+      'Pool: ' + fmt(d.snap.F) + ' FINPI · ' + fmt(d.snap.P) + ' Test-Pi · ' + fmt(d.snap.v30) + ' FINPI traded in 30 days (estimates)',
+      'Recommendation: ' + d.rec.k + ' (' + d.rec.why + ') · market strength ' + fmt(d.st.S, 3) + ' (provisional)',
+      'B ' + fb(l.B) + ' · M ' + fb(l.M) + ' (volume ' + fmt(l.V) + ', liquidity ' + fmt(l.L) + ') · A not active · W ' + fb(l.W, 0) + ' · G ' + (Z.calc.c.governanceLimit == null ? 'none set' : fb(Z.calc.c.governanceLimit)),
+      'Release capacity R: ' + fb(d.release, 7) + ' FINPI (' + l.binding + ')',
+      'Policy version (SHA-256): ' + RMOD.policyHash(), 'Receiving wallet: ' + (zDest() || 'not designated'), 'Rehearsal scenario: accrual ' + fb(Z.calc.c.accrual, 0) + ' a day (Proposed, not approved, inactive in the policy); backlog cap not applied (Proposed, inactive). Annual allowance undecided and inactive.'];
+    Z.tx.forEach(function (e) {
+      L.push(STATUS[e.status] + ' ' + e.day + ': ' + fb(e.amt, 7) + ' FINPI to ' + e.tr + ' · record ' + (e.credited ? 'credited: company ' + fb(e.co, 7) + ' · team ' + fb(e.te, 7) : 'not credited'), 'Transaction: ' + EXPLORER_TX + e.hash,
+        'History: ' + e.hist.map(function (x) { return STATUS[x.s] + ' ' + new Date(x.t).toISOString() + (x.n ? ' (' + x.n + ')' : ''); }).join(' → '));
+    });
+    var txt = L.join('\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { log('Release record copied.', 'ok'); }, function () { log(txt); });
+  };
+  /* one new Testnet wallet with the FINPI line, created by the source wallet; it receives no FINPI here */
+  $('zMake').onclick = function () {
+    if (!S) return; if (!Z.kp) return log('Load the Release Authority wallet first.', 'bad');
+    Z.kps = [S.Keypair.random()];
+    $('zBox').classList.remove('hide'); $('zTrPub').textContent = Z.kps[0].publicKey(); $('zTrSec').textContent = Z.kps[0].secret(); $('zWrote').checked = false; $('zMakeGo').disabled = true;
+  };
+  $('zWrote').onchange = function () {
+    if (!Z.kps) return; var on = $('zWrote').checked;
+    $('zTrSec').textContent = on ? '••••••••••••••••••••••••' : Z.kps[0].secret(); $('zMakeGo').disabled = !on;
+  };
+  $('zMakeNo').onclick = function () { Z.kps = null; $('zBox').classList.add('hide'); };
+  $('zMakeGo').onclick = async function () {
+    if (!Z.kps || !Z.kp || !$('zWrote').checked || busy) return; $('zMakeGo').disabled = true;
+    await loadDash(); var sa = (dash.ac[Z.kp.publicKey()] = await acct(Z.kp.publicKey()));
+    if (!sa || available(sa) < 2.3) { log('The source wallet needs about 2.3 Test-Pi spendable for the rehearsal treasury wallet (spendable ' + fmt(available(sa)) + ').', 'bad'); $('zMakeGo').disabled = false; return; }
+    var A = new S.Asset(CODE, ISSUER), k = Z.kps, ops = [
+      S.Operation.createAccount({ destination: k[0].publicKey(), startingBalance: '2' }),
+      S.Operation.changeTrust({ asset: A, source: k[0].publicKey() })
+    ];
+    var r = await send(Z.kp, ops, [Z.kp, k[0]], 'Rehearsal treasury wallet', { expect: 'Creates one Testnet wallet with 2 Test-Pi and the FINPI line. It receives no FINPI in this transaction.' });
+    if (r.ok) { if (!zDesigned()) $('zTr').value = k[0].publicKey(); RECORDS.push({ label: 'Rehearsal treasury wallet: ' + k[0].publicKey(), hash: r.hash }); log('Rehearsal treasury wallet: ' + k[0].publicKey(), 'ok'); Z.kps = null; $('zBox').classList.add('hide'); paintDash(); await zRefresh(); }
+    else $('zMakeGo').disabled = !$('zWrote').checked;
+  };
+  var _pd2 = paintD; paintD = function () { _pd2(); try { zPaint(); } catch (e) {} };
+
+
+  setInterval(function () { if (!document.hidden && Z.readAt) zPaint(); }, 30000);   // freshness ages between reads
+  paintDash(); paintS(); loadDash().then(rOverview); loadLib().then(function () { loadDash().then(function () { poolLoad(); zRefresh(); }); });
 })();
 </script>
 </body>
