@@ -3,9 +3,9 @@
    and used from the next opening (first visit and offline work the same way).
    Versioned files (?v=), icons, logo and onboarding photos: cache first.
    Server functions (payments, prices, live location, AI…) are never cached. */
-var CACHE = 'finpi-v59';
+var CACHE = 'finpi-v60';
 var SHELL = ['/', '/index.html', '/brand-splash.js?v=1', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/logo-256.png'];
-var LIVE = /^\/(approve|complete|recover|transfer|users|pi-price|fx|verify|file|f|r|history|staff|report|directory|validation-key\.txt|token\.html|\.well-known)(\/|$|\?)/;
+var LIVE = /^\/(approve|complete|recover|transfer|users|pi-price|fx|verify|file|f|r|history|staff|report|directory|validation-key\.txt|token(\.html)?|simulator(\.html)?|transparency(\.html)?|release-(model|policy)(\.js)?|treasury|tests|\.well-known)(\/|$|\?)/;
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL).catch(function () {}); }).then(function () { return self.skipWaiting(); }));

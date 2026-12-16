@@ -1742,7 +1742,7 @@
         '<label class="l" for="fa-up">Alert when FINPI is above (Test-Pi)</label><input class="in" id="fa-up" inputmode="decimal" autocomplete="off" value="' + (al.up > 0 ? esc(String(al.up)) : '') + '" placeholder="' + esc(fmkPx(d.price * 1.1)) + '">' +
         '<label class="l" for="fa-dn">Alert when FINPI is below (Test-Pi)</label><input class="in" id="fa-dn" inputmode="decimal" autocomplete="off" value="' + (al.dn > 0 ? esc(String(al.dn)) : '') + '" placeholder="' + esc(fmkPx(d.price * 0.9)) + '">' +
         '<button type="button" class="btn" data-act="fa-save" style="margin-top:12px">Save alerts</button>' +
-        '<div style="display:flex;gap:10px;margin-top:10px;align-items:stretch"><a class="btn ghost" style="flex:1;margin:0" href="/market.html" target="_blank" rel="noopener">Full market</a><a class="btn ghost" style="flex:1;margin:0" href="/transparency.html" target="_blank" rel="noopener">Transparency</a></div>';
+        '<div style="display:flex;gap:10px;margin-top:10px;align-items:stretch"><a class="btn ghost" style="flex:1;margin:0" href="/market.html" target="_blank" rel="noopener">Full market</a></div>';
       body.lastChild.outerHTML = '<div class="fmk">' + html + '</div>';
     });
   }

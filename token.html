@@ -14,6 +14,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-ap
 header{background:linear-gradient(135deg,#0A2A9C,#0B33B8 55%,#1E5BFF);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
 header img{width:38px;height:38px;border-radius:50%;background:#fff}
 header .ttl{flex:1;min-width:0}header b{font-size:17px;display:block;letter-spacing:-.2px}header small{opacity:.85;font-size:12.5px}
+.so{margin-left:8px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:999px;padding:4px 12px;font:600 12px system-ui,sans-serif;cursor:pointer}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font:600 12px system-ui,sans-serif;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
 .pill i{width:8px;height:8px;border-radius:50%;background:#7CF2B1;display:inline-block}
 main{max-width:1080px;margin:0 auto;padding:16px 14px 48px}
@@ -111,7 +112,7 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
 </style>
 </head>
 <body>
-<header><div class="hrow"><img src="/icons/logo-256.png" alt=""><div class="ttl"><b>FinPi Token (FINPI)</b><small>Pi Testnet · administration</small></div><span class="pill" id="pillPause"><i></i><span>Releases active</span></span></div>
+<header><div class="hrow"><img src="/icons/logo-256.png" alt=""><div class="ttl"><b>FinPi Token (FINPI)</b><small>Pi Testnet · administration</small></div><span class="pill" id="pillPause"><i></i><span>Releases active</span></span><button type="button" id="signOut" class="so">Sign out</button></div>
 <nav class="tabs" id="tabs"><a class="tab" href="#release" data-t="release">Release</a><a class="tab" href="#overview" data-t="overview">Overview</a><a class="tab" href="#setup" data-t="setup">Setup</a><a class="tab" href="#rewards" data-t="rewards">Rewards</a><a class="tab" href="#liquidity" data-t="liquidity">Liquidity</a><a class="tab" href="#vesting" data-t="vesting">Vesting</a></nav></header>
 <main>
 
@@ -1297,6 +1298,9 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
   setInterval(function () { if (!document.hidden && Z.readAt) zPaint(); }, 30000);   // freshness ages between reads
   paintDash(); paintS(); loadDash().then(rOverview); loadLib().then(function () { loadDash().then(function () { poolLoad(); zRefresh(); }); });
 })();
+</script>
+<script>
+(function(){var b=document.getElementById('signOut');if(!b)return;b.onclick=function(){b.disabled=true;fetch('/treasury/status',{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){return fetch('/treasury/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','x-fp-csrf':d.csrf||''},body:'{}'})}).catch(function(){}).then(function(){location.replace('/treasury/login')})}})();
 </script>
 </body>
 </html>

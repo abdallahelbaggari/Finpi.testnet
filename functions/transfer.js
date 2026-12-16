@@ -5,16 +5,17 @@
 //   POST {a:'list', accessToken}            → the signed-in user's sent and received transfers
 //   POST {a:'check', accessToken, to, amt}  → would this transfer be accepted? (limits, holds, first-time payee) before the Pi pop-up opens
 import { keypairFromSeed } from './_lib/stellar.js';
+import { authorize } from './_lib/founder.js';
 import { H, json, me, db, payout, pub, enabled, maxTransfer, FEE, isTest, limits, rateOk, checkTransferPayment, checkLimits, userByName, paidBefore, USER_RE, DBB, setup, usernames, walletSeed, seedName, walletReady } from './_lib/transfers.js';
 export async function onRequestGet({ request, env }) {
   const q = new URL(request.url).searchParams;
   if (q.get('a') === 'check-setup') {
-    // Setup self-test for the developer: yes/no answers only, never any secret or balance.
+    // Founder only (signed in at /treasury/login). Yes/no answers only, never any secret or balance. Fails closed.
+    try { const a = await authorize(env, request); if (!a.ok) return new Response(JSON.stringify({ ok: false, error: 'Founder sign-in required (/treasury/login)' }), { status: 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
+    catch (e) { return new Response(JSON.stringify({ ok: false, error: 'Temporarily unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
     if (!(await rateOk(env, request, 'setup', 30))) return json({ ok: false, error: 'Too many checks. Wait a few minutes.' });
     const s = setup(env), net = isTest(request) ? 'Pi Testnet' : 'Pi Mainnet', horizon = isTest(request) ? 'https://api.testnet.minepi.com' : 'https://api.mainnet.minepi.com', r = { net, ...s };
     r.seed_raw_present = !!String(env.APP_WALLET_SEED || '').trim() || !!seedName(env);
-    r.seed_variable = seedName(env);
-    r.variable_names = Object.keys(env).filter((k) => typeof env[k] === 'string' && /^[A-Z0-9_]{2,64}$/i.test(k)).sort();
     r.seed_looks_like_address = /^G[A-Z2-7]{55}$/.test(String(env.APP_WALLET_SEED || '').trim());
     if (s.database) { try { await (await db(env)).prepare('SELECT 1 AS x').first(); r.database_works = true; } catch (e) { r.database_works = false; } }
     if (s.pi_api_key) { try { const t = await fetch('https://api.minepi.com/v2/payments/incomplete_server_payments', { headers: { Authorization: 'Key ' + String(env.PI_API_KEY).trim() } }); r.pi_api_key_accepted = t.ok; r.pi_api_key_status = t.status; } catch (e) { r.pi_api_key_accepted = false; } }
