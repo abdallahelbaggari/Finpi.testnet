@@ -8,19 +8,60 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.testnet.minepi.com; base-uri 'none'; form-action 'none'">
 <title>FINPI Release Simulator · Testnet</title>
 <link rel="icon" href="/icons/favicon-32.png">
-<style>
-:root{--bg:#F4F6FB;--card:#fff;--ink:#0E1A33;--mute:#5B6680;--line:#E2E7F1;--brand:#0B33B8;--ok:#0F8A4B;--bad:#C2362B}
+<style>:root{--bg:#EEF2F9;--card:#fff;--ink:#0E1A33;--mute:#5B6680;--line:#E2E7F1;--brand:#0B33B8;--brand2:#1E5BFF;--ok:#0F8A4B;--bad:#C2362B;--warn:#B26B00;--okbg:#E8F6EE;--badbg:#FDECEA;--warnbg:#FFF4DD;--shadow:0 1px 2px rgba(14,26,51,.05),0 8px 24px rgba(14,26,51,.06)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{background:var(--brand);color:#fff;padding:18px 16px;display:flex;align-items:center;gap:12px}
-header img{width:40px;height:40px;border-radius:50%;background:#fff}
-header b{font-size:18px;display:block}header small{opacity:.85}
-main{max-width:620px;margin:0 auto;padding:16px 16px 48px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
-.card h2{font-size:16px;margin:0 0 10px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+header{background:linear-gradient(135deg,#0A2A9C,#0B33B8 55%,#1E5BFF);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header img{width:38px;height:38px;border-radius:50%;background:#fff}
+header .ttl{flex:1;min-width:0}header b{font-size:17px;display:block;letter-spacing:-.2px}header small{opacity:.85;font-size:12.5px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font:600 12px system-ui,sans-serif;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#7CF2B1;display:inline-block}
+main{max-width:1080px;margin:0 auto;padding:16px 14px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h2{font-size:13px;margin:0 0 12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:700}
 .sub{color:var(--mute);font-size:14px}
-.foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);margin-top:8px}
-.foot button{border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:9px;padding:6px 12px;font:600 13px system-ui,sans-serif;cursor:pointer}
+.note-strip{font-size:13px;color:var(--mute);background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:14px}
+.grid2{display:grid;gap:14px;grid-template-columns:1fr;align-items:start}
+@media(min-width:860px){.grid2{grid-template-columns:1fr 1fr}.hero .hl{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;align-items:center}}
+.kpis{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin-bottom:14px}
+@media(min-width:860px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.tile .k{font-size:11.5px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.tile .v{font-size:20px;font-weight:700;letter-spacing:-.3px;margin-top:4px;word-break:break-word}
+.tile .s{font-size:12px;color:var(--mute);margin-top:2px}
+.hero{border-left:6px solid var(--ok);padding:18px}
+.hero.warn{border-left-color:var(--warn)}.hero.bad{border-left-color:var(--bad)}
+.hero .lab{font-size:12px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.hero .big{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:4px 0;word-break:break-word}
+.hero .big small{font-size:15px;font-weight:600;color:var(--mute);letter-spacing:0}
+.badge{display:inline-block;border-radius:999px;padding:4px 12px;font:700 12px system-ui,sans-serif;letter-spacing:.04em;background:var(--okbg);color:var(--ok)}
+.badge.warn{background:var(--warnbg);color:var(--warn)}.badge.bad{background:var(--badbg);color:var(--bad)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.hero .split .tile{box-shadow:none;background:#F7F9FD}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:10px;padding:6px 10px;font:600 12.5px system-ui,sans-serif;background:#F1F4FA;color:var(--ink);border:1px solid var(--line)}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:#9AA5BD}
+.chip.ok{background:var(--okbg);border-color:#BFE4CE}.chip.ok::before{background:var(--ok)}
+.chip.warn{background:var(--warnbg);border-color:#F0D9A6}.chip.warn::before{background:var(--warn)}
+.chip.bad{background:var(--badbg);border-color:#F3B8B1}.chip.bad::before{background:var(--bad)}
+.meter{height:8px;border-radius:99px;background:#E7ECF6;overflow:hidden;margin-top:8px}
+.meter>span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--brand),var(--brand2))}
+.meter.hi>span{background:linear-gradient(90deg,#0B8A4B,#35C47A)}
+.lim{display:grid;grid-template-columns:118px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.lim:last-child{border-bottom:0}.lim b{font-size:13px}.lim .meter{margin:0}.lim .val{font-weight:700;text-align:right}
+.lim.bind b::after{content:" · binding";color:var(--brand);font-weight:700;font-size:11.5px}
+.lim.bind .meter>span{background:linear-gradient(90deg,#B26B00,#F0A92E)}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);margin-top:8px;gap:8px}
+button.rf,.foot button{border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:10px;padding:7px 14px;font:600 13px system-ui,sans-serif;cursor:pointer}
+header button.rf{border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff}
+details.more{background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+details.more>summary{cursor:pointer;list-style:none;padding:14px 16px;font-weight:700;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:"+";font-size:20px;color:var(--brand);line-height:1}
+details.more[open]>summary::after{content:"–"}
+details.more>.in{padding:0 16px 16px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+@media(max-width:560px){header{flex-wrap:wrap;row-gap:10px}header .ttl{flex:1 1 calc(100% - 60px)}header .ttl small{display:block}header .pill{margin-left:50px}.hero .big{font-size:30px}}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
 th{font-size:12px;color:var(--mute);font-weight:600}
@@ -40,45 +81,37 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
 table.sc td,table.sc th{padding:7px 4px;text-align:right}
 table.sc td:first-child,table.sc th:first-child{text-align:left}
 table.sc td:last-child{font-weight:600}
+
+#chart{width:100%;height:150px;display:block}
+.cmp{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13.5px;margin-bottom:10px}.cmp .meter{grid-column:1/-1;margin-top:0}
 </style>
 </head>
 <body>
-<header><img src="/icons/logo-256.png" alt=""><div><b>FINPI Release Simulator</b><small>Draft policy · Pi Testnet pool data</small></div></header>
+<header><img src="/icons/logo-256.png" alt=""><div class="ttl"><b>FINPI Release Simulator</b><small>Draft policy · Pi Testnet pool data</small></div><span class="pill"><i></i><span id="pill">Loading</span></span><button type="button" class="rf" id="refresh">Refresh</button></header>
 <main>
 
-<div class="card">
-  <div class="sub">Simulation only. No transfer is made. Market figures are estimates. Parameters marked Proposed, Illustrative or Undecided are not approved.</div>
+<div class="note-strip">Simulation only. No transfer is made. Market figures are estimates. Parameters marked Proposed, Illustrative or Undecided are not approved.</div>
+
+<div class="card hero" id="hHero"><div class="empty">Loading…</div></div>
+
+<div class="kpis" id="hKpi"></div>
+
+<div class="grid2">
+  <div class="card"><h2>Release limits</h2><div id="hLim"></div><div class="sub" style="font-size:12.5px;margin-top:8px">Release capacity (R) is the smallest of the active limits. Estimates only.</div></div>
+  <div class="card"><h2>Market strength</h2><div id="hComps"></div></div>
 </div>
 
-<div class="card">
-  <h2>Today</h2>
-  <table id="today"></table>
-  <div class="foot"><span id="upd">Loading…</span><button type="button" id="refresh">Refresh</button></div>
+<div class="grid2">
+  <div class="card"><h2>Pool</h2><div class="kpis" id="hPool" style="margin:0;grid-template-columns:1fr 1fr"></div></div>
+  <div class="card"><h2>Simulated daily release · last 14 days</h2><svg id="chart" viewBox="0 0 560 150" preserveAspectRatio="none" role="img" aria-label="Simulated daily release"></svg><div class="foot"><span id="upd">Loading…</span><span></span></div></div>
 </div>
 
-<div class="card">
-  <h2>Market strength (provisional)</h2>
-  <table id="comps"></table>
-</div>
-
-<div class="card">
-  <h2>Market capacity at larger pools</h2>
-  <div class="sub" style="margin-bottom:8px">Estimates only, at full strength. Not requirements.</div>
-  <table class="sc" id="scale"></table>
-</div>
-
-<div class="card">
-  <h2>This pool's history</h2>
-  <table id="sum"></table>
-</div>
-
-<div class="card">
-  <h2>Latest days</h2>
-  <table class="log" id="log"></table>
-</div>
-
-<div class="card">
-  <h2>Calculator (illustrative)</h2>
+<details class="more" open><summary>All figures</summary><div class="in"><table id="today"></table></div></details>
+<details class="more"><summary>Market strength components</summary><div class="in"><table id="comps"></table></div></details>
+<details class="more"><summary>Market capacity at larger pools</summary><div class="in"><div class="sub" style="margin-bottom:8px">Estimates only, at full strength. Not requirements.</div><table class="sc" id="scale"></table></div></details>
+<details class="more"><summary>This pool's history</summary><div class="in"><table id="sum"></table></div></details>
+<details class="more"><summary>Latest days</summary><div class="in"><table class="log" id="log"></table></div></details>
+<details class="more"><summary>Calculator (illustrative)</summary><div class="in">
   <label for="cF">FINPI in the pool</label>
   <input id="cF" type="text" inputmode="decimal">
   <label for="cV">FINPI traded in the last 30 days</label>
@@ -88,12 +121,8 @@ table.sc td:last-child{font-weight:600}
   <label for="cL">Market strength (0 to 1)</label>
   <input id="cL" type="text" inputmode="decimal" value="1">
   <table id="calc" style="margin-top:10px"></table>
-</div>
-
-<div class="card">
-  <h2>Settings and status</h2>
-  <table id="par"></table>
-</div>
+</div></details>
+<details class="more"><summary>Settings and status</summary><div class="in"><table id="par"></table></div></details>
 
 <div style="text-align:center;color:#5B6680;font-size:12px;margin-top:18px">© 2026 FinPi</div>
 </main>
@@ -126,7 +155,7 @@ table.sc td:last-child{font-weight:600}
     $('upd').textContent = 'Updating…';
     try {
       var pool = await get('/liquidity_pools/' + POOL);
-      if (!pool) { S = null; none($('today'), 'No pool found. Nothing to simulate.'); clear(); $('upd').textContent = 'Pool not found'; return; }
+      if (!pool) { S = null; none($('today'), 'No pool found. Nothing to simulate.'); $('hHero').textContent = 'No pool found. Nothing to simulate.'; clear(); $('upd').textContent = 'Pool not found'; return; }
       var ff = RM.feeFrom(pool, C); feeStatus = ff.status; C = RM.cfg({ fee: ff.fee, accrualActive: true });
       var now = Date.now(), h = await RM.loadHistory(get, POOL, now, { issuer: C.issuer });
       // a successful, verified read: the pool was found and read with the exact FINPI asset (the history reader ignores any other asset)
@@ -136,13 +165,66 @@ table.sc td:last-child{font-weight:600}
     } catch (e) { $('upd').textContent = 'Not updated: ' + (e.message || e); }
   }
 
+
+  function tile(k, v, sub, extra) { var d = el('div'); d.className = 'tile'; d.appendChild(el('div', k)).className = 'k'; var vv = el('div', v); vv.className = 'v'; d.appendChild(vv); if (sub) { var ss = el('div', sub); ss.className = 's'; d.appendChild(ss); } if (extra) d.appendChild(extra); return d; }
+  function meter(frac, hi) { var m = el('div'), i = el('span'); m.className = 'meter' + (hi ? ' hi' : ''); i.style.width = Math.max(0, Math.min(1, frac || 0)) * 100 + '%'; m.appendChild(i); return m; }
+  function chip(t, cls) { var c = el('span', t); c.className = 'chip ' + (cls || ''); return c; }
+  function recCls(k) { return k === 'SUSPEND' ? 'bad' : (k === 'HOLD' || k === 'NO ACTION REQUIRED') ? 'warn' : ''; }
+  function dash(d, R, dataAge) {
+    var l = d.lim, cls = recCls(d.rec.k), hero = $('hHero'); hero.innerHTML = ''; hero.className = 'card hero ' + cls;
+    var hl = el('div'); hl.className = 'hl'; var left = el('div'), right = el('div');
+    left.appendChild(el('div', 'Release capacity today')).className = 'lab';
+    var big = el('div'); big.className = 'big'; big.appendChild(document.createTextNode(fb(l.permitted, 2) + ' ')); big.appendChild(el('small', 'FINPI')); left.appendChild(big);
+    var bd = el('span', d.rec.k); bd.className = 'badge ' + cls; left.appendChild(bd);
+    var why = el('div', 'Limited by ' + l.binding + (d.st.gate ? ' · ' + d.st.gate : '')); why.className = 'sub'; why.style.marginTop = '8px'; left.appendChild(why);
+    var sp = el('div'); sp.className = 'split'; sp.appendChild(tile('Company · 60%', fb(d.company, 2), 'FINPI')); sp.appendChild(tile('Team · 40%', fb(d.team, 2), 'FINPI')); right.appendChild(sp);
+    var ch = el('div'); ch.className = 'chips';
+    var stale = d.st.gate === 'Market data not recent';
+    ch.appendChild(chip(stale ? 'Market data not recent' : 'Market data fresh', stale ? 'warn' : 'ok'));
+    ch.appendChild(chip('Pool and asset verified', 'ok'));
+    ch.appendChild(chip('Fee ' + feeStatus.toLowerCase(), feeStatus === 'VERIFIED' ? 'ok' : 'warn'));
+    ch.appendChild(chip('Simulation only', ''));
+    right.appendChild(ch); hl.appendChild(left); hl.appendChild(right); hero.appendChild(hl);
+
+    var k = $('hKpi'); k.innerHTML = '';
+    k.appendChild(tile('Eligible backlog (B)', fb(l.B, 0), 'accrued on earlier days'));
+    k.appendChild(tile('Market capacity (M)', fb(l.M, 0), 'S × the smaller of V and L'));
+    k.appendChild(tile('Market strength (S)', fmt(d.st.S, 3), 'provisional · ESTIMATED', meter(d.st.S, d.st.S >= 0.6)));
+    k.appendChild(tile('Last data read', ago(dataAge), 'freshness ' + (stale ? 'not recent' : fmt(d.st.fresh, 2))));
+
+    var lm = $('hLim'); lm.innerHTML = '';
+    var top = Number(l.B > l.M ? l.B : l.M) || 1;
+    function lrow(name, val, frac, bind) { var r = el('div'); r.className = 'lim' + (bind ? ' bind' : ''); r.appendChild(el('b', name)); r.appendChild(meter(frac)); r.appendChild(el('span', val)).className = 'val'; lm.appendChild(r); }
+    lrow('Backlog (B)', fb(l.B, 0), Number(l.B) / top, /backlog/i.test(l.binding));
+    lrow('Market (M)', fb(l.M, 0), Number(l.M) / top, /market/i.test(l.binding));
+    lrow('Annual (A)', 'Not active', 0, false);
+    lrow('Remaining (W)', fb(l.W, 0), 1, /allocation|remaining/i.test(l.binding));
+    lrow('Governance (G)', C.governanceLimit == null ? 'None set' : fb(C.governanceLimit, 0), 0, false);
+    lrow('Release (R)', fb(l.permitted, 2), top ? Number(l.permitted) / top : 0, false);
+
+    var cp = $('hComps'); cp.innerHTML = '';
+    d.st.comps.forEach(function (c) { var w = el('div'); w.className = 'cmp'; w.appendChild(el('span', c.name)); w.appendChild(el('b', c.score == null ? 'Unavailable' : fmt(c.score, 2))); w.appendChild(meter(c.score == null ? 0 : c.score, c.score >= 0.6)); cp.appendChild(w); });
+
+    var po = $('hPool'); po.innerHTML = '';
+    po.appendChild(tile('FINPI in pool', fmt(R.F, 0), 'verified'));
+    po.appendChild(tile('Test-Pi in pool', fmt(R.P, 0), 'verified'));
+    po.appendChild(tile('30-day volume', fmt(d.snap.v30, 0), 'FINPI · estimated'));
+    po.appendChild(tile('Liquidity capacity (L)', fmt(l.L, 0), pct(C.impact) + ' price impact (Proposed)'));
+    $('pill').textContent = 'Live · ' + ago(dataAge);
+  }
+  function drawChart(rows) {
+    var sv = $('chart'); sv.innerHTML = ''; var last = rows.slice(-14), NS = 'http://www.w3.org/2000/svg', vals = last.map(function (x) { return Number(x.release) / 1e7; }), mx = Math.max.apply(null, vals.concat([1])), w = 560 / Math.max(last.length, 1);
+    last.forEach(function (x, i) { var h = Math.round(vals[i] / mx * 118), r = document.createElementNS(NS, 'rect'); r.setAttribute('x', i * w + 4); r.setAttribute('width', Math.max(w - 8, 2)); r.setAttribute('y', 126 - h); r.setAttribute('height', Math.max(h, 1)); r.setAttribute('rx', 4); r.setAttribute('fill', vals[i] > 0 ? '#1E5BFF' : '#D5DCEB'); sv.appendChild(r); var t = document.createElementNS(NS, 'text'); t.setAttribute('x', i * w + w / 2); t.setAttribute('y', 144); t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', '10'); t.setAttribute('fill', '#5B6680'); t.textContent = dt(x.day).replace(/ [A-Za-z]+$/, ''); sv.appendChild(t); });
+  }
+
   function paint() {
     // Freshness = time since the last successful verified data read (not since the last pool event). Recalculated on every paint.
     var nowT = Date.now(), dataAge = Math.max(0, nowT - S.readAt);
     S.rows = RM.simulate(RM.buildSnapshots(S.h, nowT, S.C, 90, dataAge), S.C);
     var rows = S.rows, R = S.R, t = $('today'); t.innerHTML = '';
-    if (!rows.length) { none(t, 'No pool activity yet. Nothing to simulate.'); clear(); calc(); return; }
+    if (!rows.length) { none(t, 'No pool activity yet. Nothing to simulate.'); $('hHero').textContent = 'No pool activity yet. Nothing to simulate.'; clear(); calc(); return; }
     var d = rows[rows.length - 1], l = d.lim, s = d.snap;
+    dash(d, R, dataAge); drawChart(rows);
     row(t, 'FINPI in pool', 'VERIFIED on the pool record', fmt(R.F, 2));
     row(t, 'Test-Pi in pool', 'VERIFIED on the pool record', fmt(R.P, 2));
     row(t, 'FINPI traded, 30 days', 'ESTIMATED from pool events', fmt(s.v30, 2));

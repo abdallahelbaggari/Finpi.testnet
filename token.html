@@ -8,16 +8,60 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.testnet.minepi.com https://cdn.jsdelivr.net https://unpkg.com; base-uri 'none'; form-action 'none'">
 <title>FinPi Token · Testnet</title>
 <link rel="icon" href="/icons/favicon-32.png">
-<style>
-:root{--bg:#F4F6FB;--card:#fff;--ink:#0E1A33;--mute:#5B6680;--line:#E2E7F1;--brand:#0B33B8;--ok:#0F8A4B;--bad:#C2362B;--warn:#B26B00}
+<style>:root{--bg:#EEF2F9;--card:#fff;--ink:#0E1A33;--mute:#5B6680;--line:#E2E7F1;--brand:#0B33B8;--brand2:#1E5BFF;--ok:#0F8A4B;--bad:#C2362B;--warn:#B26B00;--okbg:#E8F6EE;--badbg:#FDECEA;--warnbg:#FFF4DD;--shadow:0 1px 2px rgba(14,26,51,.05),0 8px 24px rgba(14,26,51,.06)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{background:var(--brand);color:#fff;padding:18px 16px;display:flex;align-items:center;gap:12px}
-header img{width:40px;height:40px;border-radius:50%;background:#fff}
-header b{font-size:18px;display:block}header small{opacity:.85}
-main{max-width:620px;margin:0 auto;padding:16px 16px 48px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
-.card h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+header{background:linear-gradient(135deg,#0A2A9C,#0B33B8 55%,#1E5BFF);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header img{width:38px;height:38px;border-radius:50%;background:#fff}
+header .ttl{flex:1;min-width:0}header b{font-size:17px;display:block;letter-spacing:-.2px}header small{opacity:.85;font-size:12.5px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font:600 12px system-ui,sans-serif;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#7CF2B1;display:inline-block}
+main{max-width:1080px;margin:0 auto;padding:16px 14px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h2{font-size:13px;margin:0 0 12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:700}
+.sub{color:var(--mute);font-size:14px}
+.note-strip{font-size:13px;color:var(--mute);background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:14px}
+.grid2{display:grid;gap:14px;grid-template-columns:1fr;align-items:start}
+@media(min-width:860px){.grid2{grid-template-columns:1fr 1fr}.hero .hl{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;align-items:center}}
+.kpis{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin-bottom:14px}
+@media(min-width:860px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.tile .k{font-size:11.5px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.tile .v{font-size:20px;font-weight:700;letter-spacing:-.3px;margin-top:4px;word-break:break-word}
+.tile .s{font-size:12px;color:var(--mute);margin-top:2px}
+.hero{border-left:6px solid var(--ok);padding:18px}
+.hero.warn{border-left-color:var(--warn)}.hero.bad{border-left-color:var(--bad)}
+.hero .lab{font-size:12px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.hero .big{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:4px 0;word-break:break-word}
+.hero .big small{font-size:15px;font-weight:600;color:var(--mute);letter-spacing:0}
+.badge{display:inline-block;border-radius:999px;padding:4px 12px;font:700 12px system-ui,sans-serif;letter-spacing:.04em;background:var(--okbg);color:var(--ok)}
+.badge.warn{background:var(--warnbg);color:var(--warn)}.badge.bad{background:var(--badbg);color:var(--bad)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.hero .split .tile{box-shadow:none;background:#F7F9FD}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:10px;padding:6px 10px;font:600 12.5px system-ui,sans-serif;background:#F1F4FA;color:var(--ink);border:1px solid var(--line)}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:#9AA5BD}
+.chip.ok{background:var(--okbg);border-color:#BFE4CE}.chip.ok::before{background:var(--ok)}
+.chip.warn{background:var(--warnbg);border-color:#F0D9A6}.chip.warn::before{background:var(--warn)}
+.chip.bad{background:var(--badbg);border-color:#F3B8B1}.chip.bad::before{background:var(--bad)}
+.meter{height:8px;border-radius:99px;background:#E7ECF6;overflow:hidden;margin-top:8px}
+.meter>span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--brand),var(--brand2))}
+.meter.hi>span{background:linear-gradient(90deg,#0B8A4B,#35C47A)}
+.lim{display:grid;grid-template-columns:118px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.lim:last-child{border-bottom:0}.lim b{font-size:13px}.lim .meter{margin:0}.lim .val{font-weight:700;text-align:right}
+.lim.bind b::after{content:" · binding";color:var(--brand);font-weight:700;font-size:11.5px}
+.lim.bind .meter>span{background:linear-gradient(90deg,#B26B00,#F0A92E)}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);margin-top:8px;gap:8px}
+button.rf,.foot button{border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:10px;padding:7px 14px;font:600 13px system-ui,sans-serif;cursor:pointer}
+header button.rf{border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff}
+details.more{background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+details.more>summary{cursor:pointer;list-style:none;padding:14px 16px;font-weight:700;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:"+";font-size:20px;color:var(--brand);line-height:1}
+details.more[open]>summary::after{content:"–"}
+details.more>.in{padding:0 16px 16px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+@media(max-width:560px){header{flex-wrap:wrap;row-gap:10px}header .ttl{flex:1 1 calc(100% - 60px)}header .ttl small{display:block}header .pill{margin-left:50px}.hero .big{font-size:30px}}
 .n{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .done .n{background:var(--ok)}
 label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
@@ -47,26 +91,43 @@ button.stop{background:var(--bad)}
 #pv .sheet{background:#fff;width:100%;max-width:620px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 #pv h3{margin:0 0 4px;font-size:17px}
 #pv table td{font-size:13.5px}
+
+.card h2{display:flex;align-items:center;gap:8px}
+header{flex-direction:column;align-items:stretch;gap:10px}
+.hrow{display:flex;align-items:center;gap:12px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 -4px;padding:2px 4px 4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;padding:7px 14px;border-radius:999px;font:600 13px system-ui,sans-serif;color:#fff;text-decoration:none;background:rgba(255,255,255,.12);border:1px solid transparent}
+.tab.on{background:#fff;color:var(--brand)}
+.pn{display:none}
+body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-tab=setup] .p-setup,body[data-tab=rewards] .p-rewards,body[data-tab=liquidity] .p-liquidity,body[data-tab=vesting] .p-vesting{display:block}
+.grid3{display:grid;gap:14px;grid-template-columns:1fr;align-items:start;margin-bottom:14px}
+@media(min-width:960px){.grid3{grid-template-columns:repeat(3,1fr)}}
+.grid3 .card,.grid2 .card{margin-bottom:0}
+.hero.pad{margin-bottom:14px}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+#zPause td small{font:12px system-ui,sans-serif;word-break:normal;overflow-wrap:anywhere}
+@media(max-width:560px){.hrow .pill{display:none}}
 </style>
 </head>
 <body>
-<header><img src="/icons/logo-256.png" alt=""><div><b>FinPi Token (FINPI)</b><small>Pi Testnet · administration</small></div></header>
+<header><div class="hrow"><img src="/icons/logo-256.png" alt=""><div class="ttl"><b>FinPi Token (FINPI)</b><small>Pi Testnet · administration</small></div><span class="pill" id="pillPause"><i></i><span>Releases active</span></span></div>
+<nav class="tabs" id="tabs"><a class="tab" href="#release" data-t="release">Release</a><a class="tab" href="#overview" data-t="overview">Overview</a><a class="tab" href="#setup" data-t="setup">Setup</a><a class="tab" href="#rewards" data-t="rewards">Rewards</a><a class="tab" href="#liquidity" data-t="liquidity">Liquidity</a><a class="tab" href="#vesting" data-t="vesting">Vesting</a></nav></header>
 <main>
 
 <div id="libBar">Checking the token library…</div>
 <div id="zBanner" class="hide"></div>
 
-<div class="card" id="cDash">
+<div class="card pn p-overview" id="cDash">
   <h2>Allocation</h2>
   <table id="allocTbl"></table>
   <label>Issuer</label>
   <table id="issTbl"></table>
-  <label>Records</label>
-  <table id="recTbl"></table>
+  <details class="more" style="box-shadow:none;margin:12px 0 0"><summary>Records</summary><div class="in"><table id="recTbl"></table></div></details>
   <div class="row"><button class="alt" id="dashRefresh">Refresh</button><button class="alt" id="copyRec">Copy record</button></div>
 </div>
 
-<div class="card" id="cD">
+<div class="card pn p-setup" id="cD">
   <h2><span class="n">1</span>Dedicated distributor</h2>
   <p class="note">A separate administration wallet. The everyday Pi Wallet key is never entered on this page.</p>
   <div class="row">
@@ -100,7 +161,7 @@ button.stop{background:var(--bad)}
   </div>
 </div>
 
-<div class="card" id="cV">
+<div class="card pn p-setup" id="cV">
   <h2><span class="n">2</span>Vesting test</h2>
   <p class="note">1 FINPI locked for 10 minutes for a test claimant. Confirms that the Pi blockchain enforces the unlock date and the claimant restriction before the team allocation is locked.</p>
   <div class="row"><button id="vGen" disabled>Create test claimant key</button><button class="alt" id="vUse" disabled>Load test claimant key</button></div>
@@ -121,7 +182,7 @@ button.stop{background:var(--bad)}
   <table id="vTbl"></table>
 </div>
 
-<div class="card" id="cS">
+<div class="card pn p-setup" id="cS">
   <h2><span class="n">3</span>Share wallets and team vesting</h2>
   <p class="note">One share at a time, in order. Each new wallet key is shown once: write it on paper before it can be used. User rewards and the liquidity reserve stay in the dedicated distributor.</p>
   <table id="sTbl"></table>
@@ -136,11 +197,10 @@ button.stop{background:var(--bad)}
     </div>
     <div class="row"><button id="sGo" disabled>Review</button><button class="alt" id="sCancel">Cancel</button></div>
   </div>
-  <label>Founding team vesting schedule (dates fixed when the locks are reviewed)</label>
-  <table id="tTbl"></table>
+  <details class="more" style="box-shadow:none;margin:12px 0 0"><summary>Founding team vesting schedule</summary><div class="in"><p class="note">Dates fixed when the locks are reviewed.</p><table id="tTbl"></table></div></details>
 </div>
 
-<div class="card" id="cR">
+<div class="card pn p-rewards" id="cR">
   <h2><span class="n">4</span>Reward payouts</h2>
   <p class="note">FINPI rewards from the FinPi testnet app: 0.5% of each payment to a verified merchant, payable 7 days after it is earned, paid from the user rewards share as claimable balances. At most 3 rewards per batch. The liquidity reserve is checked on the blockchain before every batch.</p>
   <table id="rOver"></table>
@@ -155,7 +215,7 @@ button.stop{background:var(--bad)}
   <button class="alt" id="mLoad">Load merchants</button>
 </div>
 
-<div class="card" id="cP">
+<div class="card pn p-liquidity" id="cP">
   <h2><span class="n">5</span>Locked liquidity (Pi Testnet)</h2>
   <p class="note">Each stage creates a new liquidity wallet that deposits FINPI and Test-Pi into the FINPI/Test-Pi pool on Pi's AMM, then locks its own key in the same transaction, so this liquidity can never be withdrawn by anyone. FINPI comes from the user rewards share; the 1,000,000,000 liquidity reserve is not used.</p>
   <table id="pTbl"></table>
@@ -167,7 +227,7 @@ button.stop{background:var(--bad)}
   <p class="note"><a href="/market.html" target="_blank" rel="noopener">FINPI Market</a> · <a href="/transparency.html" target="_blank" rel="noopener">FINPI Transparency</a></p>
 </div>
 
-<div class="card" id="cX">
+<div class="card pn p-vesting" id="cX">
   <h2><span class="n">6</span>Share vesting</h2>
   <p class="note">Keeps an operating tranche of a share wallet liquid for business use and locks the rest on the blockchain in 16 equal quarterly releases over four years, claimable only by that wallet and only from each date. Signed with that share wallet's key from paper.</p>
   <label for="xSel">Share</label>
@@ -181,24 +241,33 @@ button.stop{background:var(--bad)}
   <button id="xGo" disabled>Review vesting locks</button>
 </div>
 
-<div class="card" id="cT">
-  <h2><span class="n">7</span>Release rehearsal</h2>
-  <p class="note">Rehearses a release from the Release Authority wallet to the combined Company &amp; Team Treasury wallet: one payment, signed with the source wallet's key from paper. The 60% company and 40% team shares are recorded in the rehearsal record below, not as separate payments. The rehearsal record is kept in this browser only; it is not an accounting ledger and does not feed the release calculation. The amount cannot exceed the release capacity. The user rewards and the liquidity reserve are never used.</p>
-  <h2 style="font-size:15px">Emergency pause</h2>
-  <table id="zPause"></table>
-  <label for="zPauseWhy">Reason</label>
-  <input id="zPauseWhy" type="text" autocomplete="off" maxlength="120">
-  <div class="row"><button class="stop" id="zPauseBtn">Pause releases</button></div>
-  <div id="zResBox" class="hide">
-    <label class="chk"><input type="checkbox" id="zResOk"> I am the authorised founder and confirm that releases may resume</label>
-    <div class="row"><button id="zResBtn" disabled>Resume releases</button></div>
+<div class="pn p-release" id="cT">
+  <details class="more"><summary>About this rehearsal</summary><div class="in"><p class="note">Rehearses a release from the Release Authority wallet to the combined Company &amp; Team Treasury wallet: one payment, signed with the source wallet's key from paper. The 60% company and 40% team shares are recorded in the rehearsal record below, not as separate payments. The rehearsal record is kept in this browser only; it is not an accounting ledger and does not feed the release calculation. The amount cannot exceed the release capacity. The user rewards and the liquidity reserve are never used.</p></div></details>
+  <div class="card hero pad" id="zHero"><div class="empty">Loading…</div></div>
+  <div class="kpis" id="zKpi"></div>
+  <div class="grid2" style="margin-bottom:14px">
+    <div class="card"><h2>Release limits</h2><div id="zLim"></div></div>
+    <div class="card">
+      <h2>Emergency pause</h2>
+      <table id="zPause"></table>
+      <label for="zPauseWhy">Reason</label>
+      <input id="zPauseWhy" type="text" autocomplete="off" maxlength="120">
+      <div class="row"><button class="stop" id="zPauseBtn">Pause releases</button></div>
+      <div id="zResBox" class="hide">
+        <label class="chk"><input type="checkbox" id="zResOk"> I am the authorised founder and confirm that releases may resume</label>
+        <div class="row"><button id="zResBtn" disabled>Resume releases</button></div>
+      </div>
+      <p class="note">Pausing blocks every new release at once. A transaction already submitted is not cancelled and keeps its real status below. Resuming needs the Release Authority wallet loaded in this session and the confirmation above. On Testnet this control lives in this browser only: it is not tamper-proof or permanent. On Mainnet the pause must be enforced where transactions are authorised.</p>
+    </div>
   </div>
-  <p class="note">Pausing blocks every new release at once. A transaction already submitted is not cancelled and keeps its real status below. Resuming needs the Release Authority wallet loaded in this session and the confirmation above. On Testnet this control lives in this browser only: it is not tamper-proof or permanent. On Mainnet the pause must be enforced where transactions are authorised.</p>
-  <table id="zTbl"></table>
-  <label for="zSecIn">Release Authority wallet secret key</label>
+  <div class="grid3">
+    <div class="card"><h2><span class="n">1</span>Authority key</h2>
+      <label for="zSecIn">Release Authority wallet secret key</label>
   <input id="zSecIn" type="password" autocomplete="off" spellcheck="false" placeholder="S…">
   <button class="alt" id="zLoad">Load</button>
-  <label for="zTr">Company &amp; Team Treasury wallet address</label>
+    </div>
+    <div class="card"><h2><span class="n">2</span>Receiving wallet</h2>
+      <label for="zTr">Company &amp; Team Treasury wallet address</label>
   <input id="zTr" type="text" autocomplete="off" spellcheck="false" placeholder="G…">
   <div class="row"><button class="alt" id="zDes">Designate this wallet</button><button class="alt" id="zDesChg">Change designation</button></div>
   <label class="chk" id="zDesOkW"><input type="checkbox" id="zDesOk"> I confirm the receiving wallet may change (releases must be paused and none Pending or Unknown)</label>
@@ -211,14 +280,22 @@ button.stop{background:var(--bad)}
     <label class="chk"><input type="checkbox" id="zWrote"> Secret key written on paper and checked</label>
     <div class="row"><button id="zMakeGo" disabled>Review wallet creation</button><button class="alt" id="zMakeNo">Cancel</button></div>
   </div>
-  <label for="zAmt">FINPI to release</label>
+
+    </div>
+    <div class="card"><h2><span class="n">3</span>Release</h2>
+      <label for="zAmt">FINPI to release</label>
   <input id="zAmt" type="text" inputmode="decimal">
   <div class="row"><button id="zGo" disabled>Review release</button><button class="alt" id="zRef">Recalculate</button><button class="alt" id="zCopy">Copy release record</button></div>
-  <h2 style="margin-top:16px;font-size:15px">Release transactions</h2>
-  <table id="zReg"></table>
-  <p class="note">Pending: submitted, not yet confirmed. Confirmed: verified successful on the ledger; only then is the rehearsal record credited, once. Failed: verified unsuccessful. Unknown: the result cannot be established now. Pending and Unknown use no capacity or entitlement, and a new release is blocked until each one is Confirmed or Failed. Nothing is ever resubmitted automatically. Reconciliation: press Check status on the entry, which looks the transaction hash up on the ledger. Confirmed credits the record once. Failed means the ledger recorded it as unsuccessful. A transaction that is not found stays Unknown: not being found never makes it Failed, and a new release stays blocked. If it stays Unknown, check the hash in the block explorer; how an Unknown release is finally resolved is not decided. The register is kept in this browser; a reload turns Pending into Unknown.</p>
-  <h2 style="margin-top:16px;font-size:15px">Rehearsal record (confirmed releases, not an accounting ledger)</h2>
-  <table id="zLed"></table>
+    </div>
+  </div>
+  <div class="card"><h2>Release transactions</h2>
+    <table id="zReg"></table>
+    <p class="note">Pending: submitted, not yet confirmed. Confirmed: verified successful on the ledger; only then is the rehearsal record credited, once. Failed: verified unsuccessful. Unknown: the result cannot be established now. Pending and Unknown use no capacity or entitlement, and a new release is blocked until each one is Confirmed or Failed. Nothing is ever resubmitted automatically. Reconciliation: press Check status on the entry, which looks the transaction hash up on the ledger. Confirmed credits the record once. Failed means the ledger recorded it as unsuccessful. A transaction that is not found stays Unknown: not being found never makes it Failed, and a new release stays blocked. If it stays Unknown, check the hash in the block explorer; how an Unknown release is finally resolved is not decided. The register is kept in this browser; a reload turns Pending into Unknown.</p>
+  </div>
+  <div class="card"><h2>Rehearsal record (confirmed releases, not an accounting ledger)</h2>
+    <table id="zLed"></table>
+  </div>
+  <details class="more"><summary>All release figures</summary><div class="in"><table id="zTbl"></table></div></details>
 </div>
 
 <div class="card">
@@ -240,6 +317,12 @@ button.stop{background:var(--bad)}
 <script src="/release-policy.js"></script>
 <script src="/release-model.js"></script>
 <script>
+(function () {
+  var T = ['release', 'overview', 'setup', 'rewards', 'liquidity', 'vesting'];
+  function show(t) { if (T.indexOf(t) < 0) t = 'release'; document.body.setAttribute('data-tab', t); [].forEach.call(document.querySelectorAll('#tabs .tab'), function (a) { a.classList.toggle('on', a.getAttribute('data-t') === t); }); }
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1)); window.scrollTo(0, 0); });
+  show(location.hash.slice(1));
+})();
 (function () {
   'use strict';
   /* ---------- public configuration (no secrets) ---------- */
@@ -1028,6 +1111,7 @@ button.stop{background:var(--bad)}
     if (st.coAmt > 0n || st.teAmt > 0n) { row(t, 'Rehearsal record: company', '60%', fb(st.coAmt, 7) + ' FINPI'); row(t, 'Rehearsal record: team', '40%', fb(st.teAmt, 7) + ' FINPI'); }
     row(t, 'Status', st.ok ? 'One payment to the treasury wallet' : st.why, st.ok ? 'Ready to review' : 'Not ready', st.ok ? 'ok' : 'warn');
     $('zGo').disabled = busy || !st.ok;
+    zDash(calc, d, st, pz);
     // register
     var rg = $('zReg'); rg.innerHTML = '';
     if (!Z.tx.length) row(rg, 'No release submitted yet', null, '—');
@@ -1046,6 +1130,47 @@ button.stop{background:var(--bad)}
       var co = 0n, te = 0n; cred.forEach(function (e) { co += e.co; te += e.te; row(g, e.day + ' · ' + fb(e.amt, 7) + ' FINPI', 'company ' + fb(e.co, 7) + ' · team ' + fb(e.te, 7), 'Confirmed'); });
       row(g, 'Total credited', 'company ' + fb(co, 7) + ' · team ' + fb(te, 7), fb(co + te, 7) + ' FINPI', 'ok');
     }
+  }
+  function zDash(calc, d, st, pz) {
+    var hero = $('zHero'); if (!hero) return;
+    function tile(k, v, sub, extra) { var t = el('div', null, 'tile'); t.appendChild(el('div', k, 'k')); t.appendChild(el('div', v, 'v')); if (sub) t.appendChild(el('div', sub, 's')); if (extra) t.appendChild(extra); return t; }
+    function meter(f, hi) { var m = el('div', null, 'meter' + (hi ? ' hi' : '')), i = el('span'); i.style.width = Math.max(0, Math.min(1, f || 0)) * 100 + '%'; m.appendChild(i); return m; }
+    function chip(t, c) { return el('span', t, 'chip ' + (c || '')); }
+    var rk = d ? d.rec.k : '—', stale = !!(d && d.st.gate === 'Market data not recent');
+    var cls = !d ? 'warn' : (pz.paused || rk === 'SUSPEND') ? 'bad' : (rk === 'HOLD' || rk === 'NO ACTION REQUIRED') ? 'warn' : '';
+    hero.innerHTML = ''; hero.className = 'card hero pad ' + cls;
+    var hl = el('div', null, 'hl'), left = el('div'), right = el('div');
+    left.appendChild(el('div', 'Release capacity today', 'lab'));
+    var big = el('div', null, 'big'); big.appendChild(document.createTextNode((d ? fb(st.P, 2) : '—') + ' ')); big.appendChild(el('small', 'FINPI')); left.appendChild(big);
+    left.appendChild(el('span', pz.paused ? 'PAUSED' : rk, 'badge ' + cls));
+    var sl = el('div', st.ok ? 'Ready to review · one payment to the receiving wallet' : 'Not ready · ' + st.why, 'sub'); sl.style.marginTop = '8px'; left.appendChild(sl);
+    if (d) { var sp = el('div', null, 'split'), parts = RMOD.split(st.P, calc.c); sp.appendChild(tile('Company · 60%', fb(parts.company, 2), 'FINPI')); sp.appendChild(tile('Team · 40%', fb(parts.team, 2), 'FINPI')); right.appendChild(sp); }
+    var ch = el('div', null, 'chips'), un = zUnresolved().length;
+    ch.appendChild(chip(pz.paused ? 'Releases paused' : 'Releases active', pz.paused ? 'bad' : 'ok'));
+    ch.appendChild(chip(Z.kp ? 'Authority key loaded' : 'Authority key not loaded', Z.kp ? 'ok' : 'warn'));
+    ch.appendChild(chip(zDesigned() ? 'Receiving wallet designated' : 'Receiving wallet not designated', zDesigned() ? 'ok' : 'warn'));
+    ch.appendChild(chip(Z.err ? 'Data read failed' : !Z.readAt ? 'No data yet' : stale ? 'Market data not recent' : 'Market data fresh', Z.err ? 'bad' : (!Z.readAt || stale) ? 'warn' : 'ok'));
+    ch.appendChild(chip(un ? un + ' release unresolved' : 'No unresolved release', un ? 'bad' : 'ok'));
+    right.appendChild(ch); hl.appendChild(left); hl.appendChild(right); hero.appendChild(hl);
+    var k = $('zKpi'); k.innerHTML = '';
+    var l = d && d.lim, age = Z.readAt ? Date.now() - Z.readAt : null;
+    k.appendChild(tile('Eligible backlog (B)', l ? fb(l.B, 0) : '—', 'accrued on earlier days'));
+    k.appendChild(tile('Market capacity (M)', l ? fb(l.M, 0) : '—', 'S × the smaller of V and L'));
+    k.appendChild(tile('Market strength (S)', d ? fmt(d.st.S) : '—', 'provisional' + (d && d.st.gate ? ' · ' + d.st.gate : ''), d ? meter(d.st.S, d.st.S >= 0.6) : null));
+    k.appendChild(tile('Last data read', age == null ? '—' : ago(age), d ? 'freshness ' + (stale ? 'not recent' : fmt(d.st.fresh)) : (Z.err || '')));
+    var lm = $('zLim'); lm.innerHTML = '';
+    if (l) {
+      var top = Number(l.B > l.M ? l.B : l.M) || 1;
+      var lrow = function (name, val, frac, bind) { var r = el('div', null, 'lim' + (bind ? ' bind' : '')); r.appendChild(el('b', name)); r.appendChild(meter(frac)); r.appendChild(el('span', val, 'val')); lm.appendChild(r); };
+      lrow('Backlog (B)', fb(l.B, 0), Number(l.B) / top, /backlog/i.test(l.binding));
+      lrow('Market (M)', fb(l.M, 0), Number(l.M) / top, /market/i.test(l.binding));
+      lrow('Annual (A)', 'Not active', 0, false);
+      lrow('Remaining (W)', fb(l.W, 0), 1, /allocation|remaining/i.test(l.binding));
+      lrow('Governance (G)', calc.c.governanceLimit == null ? 'None set' : fb(calc.c.governanceLimit, 0), 0, false);
+      lrow('Release (R)', fb(st.P, 2), Number(st.P) / top, false);
+      lm.appendChild(el('div', 'Release capacity (R) is the smallest of the active limits. Estimates only.', 'sub')).style.cssText = 'font-size:12.5px;margin-top:8px';
+    } else lm.appendChild(el('div', Z.err || 'Not calculated yet', 'empty'));
+    var pl = $('pillPause'); if (pl) { pl.lastChild.textContent = pz.paused ? 'Releases paused' : 'Releases active'; pl.firstChild.style.background = pz.paused ? '#FF8A80' : '#7CF2B1'; }
   }
   function calc_c() { return (Z.calc && Z.calc.c) || RMOD.cfg(); }
   $('zLoad').onclick = async function () {
