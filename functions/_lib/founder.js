@@ -161,10 +161,10 @@ const weak = (p) => typeof p !== 'string' || p.length < CFG.minPassword || p.len
 export async function setupBegin(env, request, b) {
   const d = await ensure(env), w = await who(env, request), r = await hit(d, 'rec:' + w, CFG.recMax, CFG.recWindow);
   if (!r.ok) return reply({ ok: false, error: 'Too many attempts. Try again later.', retry: r.retry }, 429);
-  const want = String(env.FOUNDER_SETUP_TOKEN || '');
+  const want = String(env.FOUNDER_SETUP_TOKEN || '').trim();   // spaces or a line break at either end (common when pasting on a phone) are ignored
   if (want.length < 24) return reply({ ok: false, error: 'Setup is not switched on' }, 403);
   if (await d.prepare('SELECT 1 AS x FROM founder WHERE id = 1').first()) return reply({ ok: false, error: 'Setup is already complete' }, 403);
-  if (!same(b.setupToken, want)) { await audit(d, 'setup_refused', w, ''); return reply({ ok: false, error: 'Setup token is not correct' }, 403); }
+  if (!same(String(b.setupToken || '').trim(), want)) { await audit(d, 'setup_refused', w, ''); return reply({ ok: false, error: 'Setup token is not correct' }, 403); }
   if (weak(b.password)) return reply({ ok: false, error: 'Use a password of at least ' + CFG.minPassword + ' characters' }, 400);
   await audit(d, 'setup_begin', w, ''); return reply(Object.assign({ ok: true }, await stage(env, d, 'setup', b.password)));
 }

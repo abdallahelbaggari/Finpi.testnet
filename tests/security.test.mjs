@@ -60,6 +60,13 @@ ok('setup cannot be run again once an account exists', (await tr('setup', { body
 const row = db.raw.prepare('SELECT * FROM founder WHERE id = 1').get();
 ok('only hashes are stored, never the password, TOTP secret in the clear is the only recoverable secret', row.pw_hash.length === 64 && row.rec_hash.length === 64 && !JSON.stringify(row).includes(PW) && !JSON.stringify(row).includes(s1.j.recovery));
 
+// 4b · a pasted token with stray spaces or a line break still works (separate empty database)
+{ const db2 = D1(), env2 = { FP_DB: db2, FOUNDER_SETUP_TOKEN: 'padded-token-for-tests-0123456789\n' };
+  const r = await TR.onRequest({ request: req('/treasury/setup', { body: { setupToken: '  padded-token-for-tests-0123456789 \n', password: PW }, ip: '10.10.1.1' }), env: env2, params: { path: ['setup'] } });
+  ok('stray spaces or a line break around the setup token are ignored', r.status === 200);
+  const w = await TR.onRequest({ request: req('/treasury/setup', { body: { setupToken: 'padded-token-for-tests-012345678X', password: PW }, ip: '10.10.1.2' }), env: { FP_DB: D1(), FOUNDER_SETUP_TOKEN: 'padded-token-for-tests-0123456789' }, params: { path: ['setup'] } });
+  ok('a token that differs inside is still refused', w.status === 403); }
+
 // 5 · sign-in
 const secret = s1.j.totp; const step = () => Math.floor(Date.now() / 30000);
 skew += 31000;   // a fresh time step, because the confirm code is already used
