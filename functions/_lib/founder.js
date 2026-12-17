@@ -13,7 +13,7 @@ export const CFG = {
   iters: 100000,              // PBKDF2-SHA256; Workers WebCrypto caps iterations at 100000 (Unverified on the live deployment)
   ipMax: 5, ipWindow: 15 * 60e3,        // failed logins per network per 15 minutes
   allMax: 60, allWindow: 3600e3,        // all failed logins per hour (temporary throttle, never a permanent lock)
-  recMax: 3, recWindow: 3600e3,         // recovery attempts per network per hour
+  recMax: 12, recWindow: 3600e3,        // setup and recovery attempts per network per hour (the token and code carry 120+ bits, so this is not guessable)
   ticketMs: 15 * 60e3,                  // time to confirm a new second factor
   recoverWaitMs: 48 * 3600e3,           // approvals blocked after a recovery (Proposed 24 to 72 hours, unreviewed)
   minPassword: 14,

@@ -74,6 +74,12 @@ ok('the cookie is Secure, HttpOnly, SameSite=Strict, host-only (no Domain)', /Se
 ok('only a hash of the session id is stored', db.raw.prepare('SELECT h FROM fsessions').all().every((r) => r.h !== ck(L.r) && r.h.length === 64));
 ok('the same code cannot be used twice (replay)', (await tr('login', { body: { password: PW, code: unknown }, ip: '10.1.1.3' })).s === 401);
 
+// 5b · setup and recovery allow 12 attempts an hour from one network, then pause
+{ const ip = '10.9.9.9'; let last = 0; for (let i = 0; i < 12; i++) last = (await tr('setup', { body: { setupToken: 'wrong-' + i, password: PW }, ip })).s;
+  ok('twelve setup attempts are answered normally (setup is closed now, so 403)', last === 403);
+  const thirteenth = await tr('setup', { body: { setupToken: 'wrong-13', password: PW }, ip }); ok('the thirteenth attempt in the hour is paused', thirteenth.s === 429);
+  ok('another network is not affected', (await tr('setup', { body: { setupToken: 'wrong', password: PW }, ip: '10.9.9.10' })).s === 403); }
+
 // 6 · the gate with a session
 { const a = await gate('/token.html', cookie); ok('signed in: page is served', a.status === 200 && (await a.text()) === 'PRIVATE-CONTENT');
   ok('served private files are no-store and noindex', /no-store/.test(a.headers.get('cache-control')) && /noindex/.test(a.headers.get('x-robots-tag')) && a.headers.get('referrer-policy') === 'no-referrer');
