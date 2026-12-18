@@ -14,7 +14,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-ap
 header{background:linear-gradient(135deg,#0A2A9C,#0B33B8 55%,#1E5BFF);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
 header img{width:38px;height:38px;border-radius:50%;background:#fff}
 header .ttl{flex:1;min-width:0}header b{font-size:17px;display:block;letter-spacing:-.2px}header small{opacity:.85;font-size:12.5px}
-.so{margin-left:8px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:999px;padding:4px 12px;font:600 12px system-ui,sans-serif;cursor:pointer}
+.so{margin-left:auto;flex:none;white-space:nowrap;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:999px;padding:6px 14px;font:600 12px system-ui,sans-serif;cursor:pointer}
+header>.hrow,header>.tabs{min-width:0;max-width:100%;width:100%}
+.hrow img{flex:none}.hrow .ttl{flex:1 1 0;min-width:0}.hrow .ttl b,.hrow .ttl small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font:600 12px system-ui,sans-serif;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
 .pill i{width:8px;height:8px;border-radius:50%;background:#7CF2B1;display:inline-block}
 main{max-width:1080px;margin:0 auto;padding:16px 14px 48px}
@@ -62,7 +64,7 @@ details.more>summary::after{content:"+";font-size:20px;color:var(--brand);line-h
 details.more[open]>summary::after{content:"–"}
 details.more>.in{padding:0 16px 16px}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-@media(max-width:560px){header{flex-wrap:wrap;row-gap:10px}header .ttl{flex:1 1 calc(100% - 60px)}header .ttl small{display:block}header .pill{margin-left:50px}.hero .big{font-size:30px}}
+@media(max-width:560px){header{flex-wrap:wrap;row-gap:10px}header .hrow .ttl{flex:1 1 0}header .ttl small{display:block}header .pill{margin-left:50px}.hero .big{font-size:30px}}
 .n{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .done .n{background:var(--ok)}
 label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
@@ -243,7 +245,7 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
 </div>
 
 <div class="pn p-release" id="cT">
-  <details class="more"><summary>About this rehearsal</summary><div class="in"><p class="note">Rehearses a release from the Release Authority wallet to the combined Company &amp; Team Treasury wallet: one payment, signed with the source wallet's key from paper. The 60% company and 40% team shares are recorded in the rehearsal record below, not as separate payments. The rehearsal record is kept in this browser only; it is not an accounting ledger and does not feed the release calculation. The amount cannot exceed the release capacity. The user rewards and the liquidity reserve are never used.</p></div></details>
+  <details class="more"><summary>About this rehearsal</summary><div class="in"><p class="note">Practice release from the Release Authority wallet to the combined Company &amp; Team wallet. One payment, signed with the source wallet key. The 60/40 split is recorded here, not paid separately. Testnet only; the record stays in this browser.</p></div></details>
   <div class="card hero pad" id="zHero"><div class="empty">Loading…</div></div>
   <div class="kpis" id="zKpi"></div>
   <div class="grid2" style="margin-bottom:14px">
@@ -255,10 +257,10 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
       <input id="zPauseWhy" type="text" autocomplete="off" maxlength="120">
       <div class="row"><button class="stop" id="zPauseBtn">Pause releases</button></div>
       <div id="zResBox" class="hide">
-        <label class="chk"><input type="checkbox" id="zResOk"> I am the authorised founder and confirm that releases may resume</label>
+        <label class="chk"><input type="checkbox" id="zResOk"> I confirm releases may resume</label>
         <div class="row"><button id="zResBtn" disabled>Resume releases</button></div>
       </div>
-      <p class="note">Pausing blocks every new release at once. A transaction already submitted is not cancelled and keeps its real status below. Resuming needs the Release Authority wallet loaded in this session and the confirmation above. On Testnet this control lives in this browser only: it is not tamper-proof or permanent. On Mainnet the pause must be enforced where transactions are authorised.</p>
+      <p class="note">Blocks all new releases. Submitted transactions are not cancelled. On Testnet this lives in this browser only.</p>
     </div>
   </div>
   <div class="grid3">
@@ -271,7 +273,7 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
       <label for="zTr">Company &amp; Team Treasury wallet address</label>
   <input id="zTr" type="text" autocomplete="off" spellcheck="false" placeholder="G…">
   <div class="row"><button class="alt" id="zDes">Designate this wallet</button><button class="alt" id="zDesChg">Change designation</button></div>
-  <label class="chk" id="zDesOkW"><input type="checkbox" id="zDesOk"> I confirm the receiving wallet may change (releases must be paused and none Pending or Unknown)</label>
+  <label class="chk" id="zDesOkW"><input type="checkbox" id="zDesOk"> Allow changing the wallet (needs a pause)</label>
   <p class="note" id="zDesNote"></p>
   <div class="row"><button class="alt" id="zMake">Create rehearsal treasury wallet</button></div>
   <div id="zBox" class="hide">
@@ -291,9 +293,9 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
   </div>
   <div class="card"><h2>Release transactions</h2>
     <table id="zReg"></table>
-    <p class="note">Pending: submitted, not yet confirmed. Confirmed: verified successful on the ledger; only then is the rehearsal record credited, once. Failed: verified unsuccessful. Unknown: the result cannot be established now. Pending and Unknown use no capacity or entitlement, and a new release is blocked until each one is Confirmed or Failed. Nothing is ever resubmitted automatically. Reconciliation: press Check status on the entry, which looks the transaction hash up on the ledger. Confirmed credits the record once. Failed means the ledger recorded it as unsuccessful. A transaction that is not found stays Unknown: not being found never makes it Failed, and a new release stays blocked. If it stays Unknown, check the hash in the block explorer; how an Unknown release is finally resolved is not decided. The register is kept in this browser; a reload turns Pending into Unknown.</p>
+    <details class="more"><summary>Status guide</summary><div class="in"><p class="note">Pending: submitted, not confirmed. Confirmed: verified on the ledger, then recorded once. Failed: verified unsuccessful. Unknown: result not established. A new release is blocked until each is Confirmed or Failed. Press Check status to look the hash up; a transaction not found stays Unknown. Nothing is resubmitted automatically. A reload turns Pending into Unknown.</p></div></details>
   </div>
-  <div class="card"><h2>Rehearsal record (confirmed releases, not an accounting ledger)</h2>
+  <div class="card"><h2>Confirmed releases</h2><p class="note" style="margin-top:-4px">Rehearsal record, not an accounting ledger.</p>
     <table id="zLed"></table>
   </div>
   <details class="more"><summary>All release figures</summary><div class="in"><table id="zTbl"></table></div></details>
@@ -461,7 +463,7 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
       });
       S = window.StellarSdk; if (!S) throw new Error('not loaded');
       server = new S.Horizon.Server(HORIZON);
-      bar.className = 'ok'; bar.textContent = 'Token library verified · Stellar SDK 13.3.0 · identical on jsDelivr and unpkg · ' + 'matches pinned hash';
+      bar.className = 'ok'; bar.textContent = 'Library verified'; bar.title = 'Stellar SDK 13.3.0 · identical on jsDelivr and unpkg · matches pinned hash';
       $('dGen').disabled = false; $('dUse').disabled = false; paintD(); paintV(); paintS();
     } catch (e) { bar.className = 'bad'; bar.textContent = 'Token library could not be verified (' + (e.message || e) + '). Keys are disabled. Check the connection and reload.'; }
   }
@@ -1045,23 +1047,23 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
     if (amt !== null && amt > 0n && calc) { var sp = RMOD.split(amt, calc.c); st.coAmt = sp.company; st.teAmt = sp.team; }
     if (!RMOD) { st.why = 'The release model did not load'; return st; }
     var pz = pauseNow(); if (pz.paused) { st.why = 'Releases are paused' + (pz.reason ? ': ' + pz.reason : ''); return st; }
-    if (zUnresolved().length) { st.why = 'A previous release is still Pending or Unknown. Check its status first'; return st; }
+    if (zUnresolved().length) { st.why = 'A previous release is unresolved. Check its status'; return st; }
     if (!Z.kp) { st.why = 'Load the Release Authority wallet'; return st; }
-    if (Z.err) { st.why = 'The latest data read failed (' + Z.err + '). Recalculate before releasing'; return st; }
+    if (Z.err) { st.why = 'Data read failed (' + Z.err + '). Recalculate'; return st; }
     if (!calc) { st.why = 'No pool activity to calculate from'; return st; }
     if (calc.d.lim.gate) { st.why = 'Release blocked: ' + calc.d.lim.gate; return st; }
     if (!(P > 0n)) { st.why = 'The release capacity is 0 today'; return st; }
-    if (!tr) { st.why = 'Designate the combined receiving wallet first (not yet designated)'; return st; }
+    if (!tr) { st.why = 'Designate the receiving wallet first'; return st; }
     var src = Z.kp.publicKey(), bad = [src, ISSUER, DEDICATED, PI_WALLET];
-    if (bad.indexOf(tr) >= 0) { st.why = 'The treasury wallet cannot be the source, issuer, dedicated distributor or everyday wallet'; return st; }
-    if (!Z.acc[tr] || !line(Z.acc[tr])) { st.why = 'The treasury wallet needs an active account with the FINPI line'; return st; }
+    if (bad.indexOf(tr) >= 0) { st.why = 'The receiving wallet cannot be the source, issuer, distributor or everyday wallet'; return st; }
+    if (!Z.acc[tr] || !line(Z.acc[tr])) { st.why = 'Receiving wallet is not activated for FINPI'; return st; }
     if (amt === null || !(amt > 0n)) { st.why = 'Enter the FINPI amount (up to 7 decimals)'; return st; }
     if (amt > P) { st.why = 'The amount is above the release capacity'; return st; }
     var sa = Z.acc[src], sl = line(sa);
     if (!sa || !sl) { st.why = 'The source wallet has no FINPI line'; return st; }
     var bal = RMOD.parseBase(sl.balance);
     if (bal === null || bal < amt) { st.why = 'The source wallet holds less FINPI than this amount'; return st; }
-    if (available(sa) < 0.1) { st.why = 'The source wallet needs a little more Test-Pi for the fee'; return st; }
+    if (available(sa) < 0.1) { st.why = 'The source wallet needs more Test-Pi for the fee'; return st; }
     st.ok = true; return st;
   }
   function zPaint() {
@@ -1085,32 +1087,32 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
     $('zDes').classList.toggle('hide', !!des); $('zDesChg').classList.toggle('hide', !des || polPinned); $('zDesOkW').classList.toggle('hide', !des || polPinned);
     $('zDes').disabled = !zAddr($('zTr').value);
     $('zDesChg').disabled = !(des && pz.paused && !zUnresolved().length && $('zDesOk').checked);
-    $('zDesNote').textContent = des ? 'Designated' + (Z.wallet && !polPinned ? ' ' + when(Z.wallet.at) : '') + '. Releases go only to this address. Changing it needs a pause, no Pending or Unknown release, and the confirmation above.' : 'Not designated. Enter the combined Company & Team wallet address and press Designate. No release can be prepared until then.';
+    $('zDesNote').textContent = des ? 'Designated' + (Z.wallet && !polPinned ? ' ' + when(Z.wallet.at) : '') + '. Releases go only to this address.' : 'Not designated. Enter the wallet address and press Designate.';
     // calculation
     row(t, 'Policy version', 'frozen policy · SHA-256', RMOD.policyHash().slice(0, 16) + '…');
-    row(t, 'Accrual', 'Proposed, not approved, inactive in the policy; on here as a rehearsal scenario. Backlog cap not applied', fb(calc_c().accrual, 0) + ' a day');
+    row(t, 'Accrual', 'Rehearsal scenario, not approved', fb(calc_c().accrual, 0) + ' a day');
     row(t, 'Release Authority wallet', Z.kp ? Z.kp.publicKey() : null, Z.kp ? 'Loaded' : 'Not loaded', Z.kp ? 'ok' : 'warn');
     if (Z.readAt) {
       var age = nowT - Z.readAt;
-      row(t, 'Last successful data read', 'pool and FINPI asset verified on Horizon', when(Z.readAt) + ' · ' + ago(age), Z.err ? 'warn' : '');
-      row(t, 'Data freshness', 'age of the data read · threshold ' + calc_c().staleDays + ' days (Proposed)', d && d.st.gate === 'Market data not recent' ? 'Not recent' : d ? fmt(d.st.fresh, 2) : '—', d && d.st.gate === 'Market data not recent' ? 'warn' : '');
-      if (d && d.snap.eventAge != null) row(t, 'Last pool activity', 'informational; a quiet market is not stale data', ago(d.snap.eventAge));
+      row(t, 'Last successful data read', 'Verified on Horizon', when(Z.readAt) + ' · ' + ago(age), Z.err ? 'warn' : '');
+      row(t, 'Data freshness', 'Threshold ' + calc_c().staleDays + ' days', d && d.st.gate === 'Market data not recent' ? 'Not recent' : d ? fmt(d.st.fresh, 2) : '—', d && d.st.gate === 'Market data not recent' ? 'warn' : '');
+      if (d && d.snap.eventAge != null) row(t, 'Last pool activity', 'Informational', ago(d.snap.eventAge));
     }
     if (Z.err) row(t, 'Latest data read', Z.err, 'Failed', 'warn');
     if (d) {
       var l = d.lim;
       row(t, 'Recommendation', d.rec.why, d.rec.k, d.rec.k === 'SUSPEND' ? 'warn' : '');
       row(t, 'Market strength (S)', 'provisional' + (d.st.gate ? ' · ' + d.st.gate : ''), fmt(d.st.S, 3));
-      row(t, 'Eligible backlog (B)', 'accrued on earlier days', fb(l.B));
+      row(t, 'Eligible backlog (B)', 'Earlier days', fb(l.B));
       row(t, 'Market capacity (M)', 'volume ' + fmt(l.V) + ' · liquidity ' + fmt(l.L) + ' · fee ' + Z.feeStatus, fb(l.M));
       row(t, 'Annual allowance (A)', 'Undecided', 'Not active');
       row(t, 'Remaining allocation (W)', null, fb(l.W, 0));
       row(t, 'Governance limit (G)', 'Undecided', calc.c.governanceLimit == null ? 'None set' : fb(calc.c.governanceLimit));
       row(t, 'Release capacity (R)', l.binding, fb(st.P, 7) + ' FINPI', st.P > 0n ? 'ok' : 'warn');
-      row(t, 'Obligations check', 'user rewards and merchant commitments', 'UNAVAILABLE');
+      row(t, 'Obligations check', 'Rewards and merchant commitments', 'UNAVAILABLE');
     } else row(t, 'Release capacity (R)', Z.err || 'Not calculated yet', '—', 'warn');
-    if (st.coAmt > 0n || st.teAmt > 0n) { row(t, 'Rehearsal record: company', '60%', fb(st.coAmt, 7) + ' FINPI'); row(t, 'Rehearsal record: team', '40%', fb(st.teAmt, 7) + ' FINPI'); }
-    row(t, 'Status', st.ok ? 'One payment to the treasury wallet' : st.why, st.ok ? 'Ready to review' : 'Not ready', st.ok ? 'ok' : 'warn');
+    if (st.coAmt > 0n || st.teAmt > 0n) { row(t, 'Company share', '60%', fb(st.coAmt, 7) + ' FINPI'); row(t, 'Team share', '40%', fb(st.teAmt, 7) + ' FINPI'); }
+    row(t, 'Status', st.ok ? 'One payment to the receiving wallet' : st.why, st.ok ? 'Ready to review' : 'Not ready', st.ok ? 'ok' : 'warn');
     $('zGo').disabled = busy || !st.ok;
     zDash(calc, d, st, pz);
     // register
@@ -1144,7 +1146,7 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
     left.appendChild(el('div', 'Release capacity today', 'lab'));
     var big = el('div', null, 'big'); big.appendChild(document.createTextNode((d ? fb(st.P, 2) : '—') + ' ')); big.appendChild(el('small', 'FINPI')); left.appendChild(big);
     left.appendChild(el('span', pz.paused ? 'PAUSED' : rk, 'badge ' + cls));
-    var sl = el('div', st.ok ? 'Ready to review · one payment to the receiving wallet' : 'Not ready · ' + st.why, 'sub'); sl.style.marginTop = '8px'; left.appendChild(sl);
+    var sl = el('div', st.ok ? 'Ready to review' : 'Not ready · ' + st.why, 'sub'); sl.style.marginTop = '8px'; left.appendChild(sl);
     if (d) { var sp = el('div', null, 'split'), parts = RMOD.split(st.P, calc.c); sp.appendChild(tile('Company · 60%', fb(parts.company, 2), 'FINPI')); sp.appendChild(tile('Team · 40%', fb(parts.team, 2), 'FINPI')); right.appendChild(sp); }
     var ch = el('div', null, 'chips'), un = zUnresolved().length;
     ch.appendChild(chip(pz.paused ? 'Releases paused' : 'Releases active', pz.paused ? 'bad' : 'ok'));
@@ -1155,8 +1157,8 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
     right.appendChild(ch); hl.appendChild(left); hl.appendChild(right); hero.appendChild(hl);
     var k = $('zKpi'); k.innerHTML = '';
     var l = d && d.lim, age = Z.readAt ? Date.now() - Z.readAt : null;
-    k.appendChild(tile('Eligible backlog (B)', l ? fb(l.B, 0) : '—', 'accrued on earlier days'));
-    k.appendChild(tile('Market capacity (M)', l ? fb(l.M, 0) : '—', 'S × the smaller of V and L'));
+    k.appendChild(tile('Eligible backlog (B)', l ? fb(l.B, 0) : '—', 'Earlier days'));
+    k.appendChild(tile('Market capacity (M)', l ? fb(l.M, 0) : '—', 'Strength × volume or liquidity'));
     k.appendChild(tile('Market strength (S)', d ? fmt(d.st.S) : '—', 'provisional' + (d && d.st.gate ? ' · ' + d.st.gate : ''), d ? meter(d.st.S, d.st.S >= 0.6) : null));
     k.appendChild(tile('Last data read', age == null ? '—' : ago(age), d ? 'freshness ' + (stale ? 'not recent' : fmt(d.st.fresh)) : (Z.err || '')));
     var lm = $('zLim'); lm.innerHTML = '';
@@ -1169,7 +1171,7 @@ body[data-tab=release] .p-release,body[data-tab=overview] .p-overview,body[data-
       lrow('Remaining (W)', fb(l.W, 0), 1, /allocation|remaining/i.test(l.binding));
       lrow('Governance (G)', calc.c.governanceLimit == null ? 'None set' : fb(calc.c.governanceLimit, 0), 0, false);
       lrow('Release (R)', fb(st.P, 2), Number(st.P) / top, false);
-      lm.appendChild(el('div', 'Release capacity (R) is the smallest of the active limits. Estimates only.', 'sub')).style.cssText = 'font-size:12.5px;margin-top:8px';
+      lm.appendChild(el('div', 'Release (R) is the smallest limit.', 'sub')).style.cssText = 'font-size:12.5px;margin-top:8px';
     } else lm.appendChild(el('div', Z.err || 'Not calculated yet', 'empty'));
     var pl = $('pillPause'); if (pl) { pl.lastChild.textContent = pz.paused ? 'Releases paused' : 'Releases active'; pl.firstChild.style.background = pz.paused ? '#FF8A80' : '#7CF2B1'; }
   }
